@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kariyer Asistanı</title>
+<meta name="theme-color" content="#0e0f0d">
+<script>/* telefonda tema: Otomatik (iPhone ayarı) / Açık / Koyu */
+(function(){var t=localStorage.getItem("kariyer_theme")||"auto",mq=matchMedia("(prefers-color-scheme: light)");
+function ap(){var l=t==="light"||(t==="auto"&&mq.matches),n=matchMedia("(max-width: 700px)").matches;
+document.documentElement.classList.toggle("theme-light",l);var m=document.querySelector('meta[name=theme-color]');
+if(m)m.setAttribute("content",n&&l?"#f3f4ef":"#0e0f0d");}ap();mq.addEventListener&&mq.addEventListener("change",ap);
+window.KARIYER_THEME=t;})();</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kariyer">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="static/icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/phone.css" media="(max-width: 700px)">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">K</span>Kariyer</div>
+  <span class="tb-title" id="tb-title">Ana Sayfa</span>
+  <nav>
+    <button data-tab="home" class="active"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="nl-full">Ana Sayfa</span><span class="nl-short">Ana Sayfa</span></button>
+    <button data-tab="jobs"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span class="nl-full">İlanlar</span><span class="nl-short">İlanlar</span></button>
+    <button data-tab="desk"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span class="nl-full">Başvuru Masası</span><span class="nl-short">CV'lerim</span></button>
+    <button data-tab="profile"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="nl-full">Profil ve Filtreler</span><span class="nl-short">Profil</span></button>
+    <button data-tab="settings"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="nl-full">Ayarlar</span><span class="nl-short">Ayarlar</span></button>
+  </nav>
+  <button class="acct" id="acct" title="Profil">
+    <span class="acct-av" id="acct-av"></span><span class="acct-nm" id="acct-nm"></span>
+  </button>
+</header>
+<div id="banner" class="banner hidden"></div>
+
+<!-- ================= İLANLAR ================= -->
+<section id="tab-home" class="tab">
+  <div class="bento">
+    <div class="bc b-hello">
+      <span class="eyebrow"><b></b><span id="a-eyebrow">Otomatik tarama</span></span>
+      <h1 id="hero-h">Merhaba <span class="hl">✦</span><br>ilanların hazır.</h1>
+      <p class="sub">İş, staj ve Erasmus ilanları İzmir'den başlayıp Avrupa'ya kadar taranır, CV'ne göre puanlanır.</p>
+      <div id="a-status" class="auto-status"></div>
+      <div class="cta-row">
+        <button id="a-run" class="cta-main">Şimdi tara →</button>
+        <button id="a-all" class="cta-second">Tüm ilanlar →</button>
+        <button id="a-logbtn" class="cta-ghost">Günlük</button>
+      </div>
+    </div>
+    <div class="bc b-best" id="best-card"></div>
+    <div class="b-kpis" id="kpis"></div>
+    <div class="bc b-top">
+      <div class="bc-h"><div><div class="pre" id="top-pre">Sana en uyumlu</div><div class="t">İlanlar</div></div>
+        <div class="seg" id="top-seg"><button data-v="best" class="active">En uyumlu</button><button data-v="today">Bugün bulunan <b id="today-n"></b></button></div></div>
+      <div id="top-jobs"></div>
+    </div>
+    <div class="bc b-places">
+      <div class="bc-h"><div><div class="pre" id="places-total">Ülkelere göre</div><div class="t">Nerede?</div></div></div>
+      <div class="hero-places" id="hero-places"></div>
+    </div>
+  </div>
+
+  <div class="section-t">Nasıl çalışır</div>
+  <div class="section-s">Agent kendi kendine tarar, istersen elle de ilan ekleyebilirsin.</div>
+  <div class="steps">
+    <div class="step">
+      <span class="n">01 · OTOMATİK</span>
+      <div class="t">Düzenli tarama</div>
+      <div class="s">3 saatte bir ve Gemini kotası her gün <b id="a-reset">11:00</b>'de yenilenince tarar.</div>
+      <label class="check"><input type="checkbox" id="a-enabled"> Otomatik tarama açık</label>
+      <label class="check"><input type="checkbox" id="a-autostart"> Bilgisayar açılınca başlat</label>
+    </div>
+    <div class="step">
+      <span class="n">02 · ELLE</span>
+      <div class="t">İlan ekle</div>
+      <div class="s">Beğendiğin bir ilanın linkini yapıştır, agent okuyup uygunluğunu söylesin.</div>
+      <div class="inline"><input id="m-url" placeholder="İlan linkini yapıştır"><button id="m-go">Ekle</button></div>
+      <div id="s-log" class="tasklog hidden"></div>
+    </div>
+    <div class="step">
+      <span class="n">03 · BAŞVURU</span>
+      <div class="t">CV'yi uyarla</div>
+      <div class="s">İlanı açıp "CV'yi bu ilana uyarla"ya bas. Başvuru Masası'nda ana CV'nden ilana özel kopya oluşur.</div>
+    </div>
+  </div>
+  <details id="a-logbox" class="logbox"><summary>Tarama günlüğü</summary><div id="a-log" class="tasklog"></div></details>
+  <div class="foot"><span>Kariyer · kişisel başvuru asistanı</span><span>Kaynaklar: LinkedIn, Youthall, şirket kariyer siteleri, Impactpool, WeAreDevelopers, iAgora, Arbeitnow, Remotive · bilgisayarında çalışır</span></div>
+
+</section>
+
+<section id="tab-jobs" class="tab hidden">
+  <div class="jsearch">
+    <label class="js-q">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span id="q-chips" class="q-chips"></span>
+      <input id="q-in" placeholder="Pozisyon, şirket ya da beceri yaz, Enter'a bas">
+    </label>
+    <div class="js-sel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg><select id="q-country"></select></div>
+    <div class="js-sel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><select id="q-cat">
+      <option value="">Tüm türler</option><option value="iş">İş</option><option value="staj">Staj</option><option value="erasmus">Erasmus</option></select></div>
+    <button id="q-go" class="js-go">ARA</button>
+  </div>
+  <div class="jlayout">
+    <div id="jside-bg" class="jside-bg"></div>
+    <aside id="jside" class="jside" aria-label="Filtreler"></aside>
+    <div class="jmain">
+      <div class="jhead">
+        <div class="jcount"><b id="job-count">0</b> ilan bulundu</div>
+        <div class="jsort">
+          <button id="jside-open" class="f-open">Filtrele <span id="f-badge" class="f-badge hidden"></span></button>
+          <span class="muted">Sırala:</span>
+          <select id="j-sort"><option value="near">En yakın</option><option value="score">En uyumlu</option><option value="new">En yeni</option></select>
+        </div>
+      </div>
+      <div id="job-list" class="job-list"></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================= MASA ================= -->
+<section id="tab-desk" class="tab hidden">
+  <div id="dk-docs" class="docs">
+    <div class="docs-hero">
+      <div class="dh-txt">
+        <h2>İlanına özel CV'n,<br>dakikalar içinde.</h2>
+        <p>Bir ilan seç, agent ana CV'ni o ilana göre düzenlesin. Uydurmadan, senin kurallarınla.</p>
+        <div class="dh-new">
+          <select id="docs-newjob"></select>
+          <button id="docs-create" class="cta-main">CV oluştur →</button>
+        </div>
+      </div>
+      <div class="dh-art" id="docs-art"></div>
+    </div>
+    <div class="docs-head"><span>Belgelerim</span><span id="docs-count" class="muted"></span></div>
+    <div class="chips docs-chips" id="docs-chips">
+      <button class="chip active" data-dc="">Tümü</button>
+      <button class="chip" data-dc="base">Ana CV</button>
+      <button class="chip" data-dc="job">İlan CV'leri</button>
+      <button class="chip" data-dc="applied">Başvurduklarım</button>
+    </div>
+    <div id="docs-list" class="docs-grid"></div>
+    <div class="docs-ai">
+      <div class="dai-ico">✦</div>
+      <div class="dai-txt"><b>Akıllı agent</b><span>Kurallarını öğrenir, CV'ni her ilana göre düzenler, eksik kelimeleri ekler.</span></div>
+      <button id="docs-rules" class="dai-btn">Kurallarım</button>
+    </div>
+  </div>
+
+  <div id="dk-studio" class="hidden">
+  <div class="dk">
+    <div class="dk-doc">
+      <div class="toolbar">
+        <button id="dk-back" class="dk-back" title="Belgelerime dön">←</button>
+        <button data-cmd="bold" title="Kalın"><b>K</b></button>
+        <button data-cmd="italic" title="İtalik"><i>İ</i></button>
+        <button data-block="h2" title="Bölüm başlığı">Başlık</button>
+        <button data-block="h3" title="Alt başlık">Alt başlık</button>
+        <button data-block="p" title="Paragraf">Paragraf</button>
+        <button data-cmd="insertUnorderedList" title="Madde listesi">• Liste</button>
+        <button data-cmd="undo" title="Geri al">↶</button>
+        <button data-cmd="redo" title="İleri al">↷</button>
+        <button id="t-fix" class="tb-fix" title="Kayan girinti, hizalama, tarih ve boşlukları ana CV'ye göre düzeltir">Şablonu düzelt</button>
+        <label class="tb-label">Yazı <input id="t-size" type="range" min="7.5" max="12" step="0.1" value="8.4"></label>
+        <select id="t-font">
+          <option value="Arial, 'Liberation Sans', Helvetica, sans-serif">Arial</option>
+          <option value="Calibri, Carlito, 'Segoe UI', sans-serif">Calibri</option>
+          <option value="Georgia, 'Times New Roman', serif">Georgia</option>
+          <option value="Garamond, 'EB Garamond', serif">Garamond</option>
+        </select>
+        <span class="spacer"></span>
+        <span id="save-state" class="muted"></span>
+        <button id="t-pdf" class="primary">PDF indir</button>
+      </div>
+      <div class="page-wrap">
+        <div id="cv" class="page cv" contenteditable="true" spellcheck="false"></div>
+      </div>
+      <p class="muted center">Kırmızı ince çizgi A4 sayfa sonunu gösterir. "PDF indir"de hedef olarak "PDF olarak kaydet"i seç.</p>
+    </div>
+
+    <aside class="dk-side">
+      <div class="dk-tabs">
+        <button data-dt="ov" class="active">Genel bakış</button>
+        <button data-dt="ag">Agent <span id="dt-ag-badge" class="f-badge hidden"></span></button>
+      </div>
+
+      <div id="dt-ov" class="dk-pane">
+        <div class="ov-top">
+        <div class="ov-ring" id="ov-ring"></div>
+        <div class="ov-head">
+          <select id="d-job" class="ov-job" title="Üzerinde çalıştığın ilan"><option value="base">— Ana CV (ilansız) —</option></select>
+          <div id="d-jobinfo" class="ov-sub"></div>
+          <button id="t-reset" class="ov-reset" title="Bu ilanın CV'sini ana CV'ye geri döndür">↺ Ana CV'ye dön</button>
+        </div>
+        </div>
+        <div class="ov-tiles" id="ov-tiles"></div>
+        <div class="ov-secs" id="ov-secs"></div>
+        <div id="d-analysis-panel" class="ov-detail">
+          <div class="panel-head"><b>Detaylı analiz</b><button id="d-analyze" class="small">Analiz et</button></div>
+          <div id="d-analysis" class="muted">Uyum yüzdesi, mülakat şansı, eksikler ve kime yazman gerektiği için "Analiz et"e bas.</div>
+        </div>
+      </div>
+
+      <div id="dt-ag" class="dk-pane hidden">
+        <div class="ag-intro">Agent CV'yi soldaki belgede senin gözünün önünde değiştirir. Beğenmediğini <b>Geri al</b>, nedenini yazarsan bir dahakine dikkat eder.</div>
+        <div id="d-chat" class="chat"></div>
+        <div id="d-log" class="tasklog hidden"></div>
+        <div id="d-questions"></div>
+        <div id="d-edits"></div>
+        <div class="ag-compose">
+          <div class="chips">
+          <button class="chip q" data-q="CV'yi bu ilana en uygun hale getir.">İlana göre uyarla</button>
+          <button class="chip q" data-q="Özet bölümünü bu ilana göre güçlendir, 3-4 satırı geçmesin.">Özeti güçlendir</button>
+          <button class="chip q" data-q="İlandaki anahtar kelimeleri, CV'de karşılığı olan yerlere doğal şekilde yerleştir.">Anahtar kelimeleri işle</button>
+          <button class="chip q" data-q="CV'yi kısalt, tek sayfaya sığacak hale getir; en az ilgili maddeleri çıkar.">Tek sayfaya indir</button>
+          <button class="chip q" data-q="Madde işaretlerini etki ve sonuç odaklı, güçlü fiillerle yeniden yaz. Rakam uydurma.">Maddeleri güçlendir</button>
+        </div>
+          <textarea id="d-instr" rows="3" placeholder="Talimatını yaz: örn. 'Projeleri bu ilana göre değiştir', 'İngilizcemi C1 olarak belirt'"></textarea>
+          <div class="row">
+            <div class="ag-opts">
+              <label class="check remember"><input type="checkbox" id="d-remember"> Kalıcı kural yap</label>
+              <label class="dk-live" title="Agent'ın değişikliklerini belgede anında uygula"><input type="checkbox" id="d-live" checked><span></span>Canlı uygula</label>
+            </div>
+            <button id="d-tailor" class="primary">Agent'a yaptır</button>
+          </div>
+        </div>
+        <details class="rules" id="d-rulesbox">
+          <summary>Kurallarım <span class="muted">· agent her düzenlemede bunlara uyar</span></summary>
+          <textarea id="d-rules" rows="9"></textarea>
+          <div class="row"><span id="d-rules-state" class="muted"></span><button id="d-rules-save" class="small primary">Kuralları kaydet</button></div>
+        </details>
+      </div>
+    </aside>
+  </div>
+  </div>
+</section>
+
+<!-- ================= PROFİL ================= -->
+<section id="tab-profile" class="tab hidden">
+  <div class="cols cols-profile">
+    <div class="panel">
+      <h2>CV'n</h2>
+      <p class="muted">PDF, Word (.docx) ya da metin dosyası yükle. Agent onu düzenlenebilir bir belgeye çevirir. Bundan sonra her ilan için bu ana CV'den bir kopya oluşur, ana CV bozulmaz.</p>
+      <div class="row">
+        <label class="file-btn"><input type="file" id="cv-file" accept=".pdf,.docx,.txt,.md"><span class="fb-t">Dosya seç</span><span class="fb-n">PDF, Word ya da metin</span></label>
+        <button id="cv-upload" class="primary">Yükle</button>
+        <button id="cv-edit">Ana CV'yi düzenle</button>
+      </div>
+      <div id="cv-log" class="tasklog hidden"></div>
+
+    </div>
+
+    <div class="panel">
+      <h2>Sena.md – profilin</h2>
+      <p class="muted">Agent'lar senin kim olduğunu, ne aradığını (iş / staj / Erasmus) ve hangi ilanları elemek istediğini bu dosyadan okur. Form doldurman gerekmez.</p>
+      <div class="row">
+        <label class="file-btn"><input type="file" id="md-file" accept=".md,.txt"><span class="fb-t">Dosya seç</span><span class="fb-n">.md ya da .txt</span></label>
+        <button id="md-load">Dosyadan yükle</button>
+        <button id="p-save" class="primary">Kaydet</button>
+        <span id="p-state" class="muted"></span>
+      </div>
+      <textarea id="md" class="md" rows="28" spellcheck="false"></textarea>
+    </div>
+  </div>
+</section>
+
+<!-- ================= AYARLAR ================= -->
+<section id="tab-settings" class="tab hidden">
+  <div class="panel narrow">
+    <h2>Yapay zekâ ayarları</h2>
+    <label class="check block"><input type="radio" name="prov" value="gemini"> Google Gemini (ücretsiz anahtar)</label>
+    <label class="check block"><input type="radio" name="prov" value="claude"> Anthropic Claude (ücretli API anahtarı)</label>
+
+    <div id="set-gemini">
+      <p class="muted">Ücretsiz anahtarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> adresinden al, "Create API key"e bas ve buraya yapıştır. Anahtar sadece bu bilgisayarda, <code>data/settings.json</code> içinde saklanır.</p>
+      <label>Gemini API anahtarı <input id="g-key" type="password" placeholder="AIza…"></label>
+      <div class="row">
+        <label class="grow">Model <select id="g-model"><option value="">Varsayılan (gemini-3.8-flash)</option></select></label>
+        <button id="g-models">Modelleri listele</button>
+      </div>
+    </div>
+    <div id="set-claude" class="hidden">
+      <label>Claude API anahtarı <input id="c-key" type="password" placeholder="sk-ant-…"></label>
+      <label>Model <input id="c-model" placeholder="claude-opus-5-6"></label>
+    </div>
+    <label class="check block"><input type="checkbox" id="demo"> Demo modu (anahtarsız, sahte verilerle arayüzü dene)</label>
+    <div class="row"><button id="set-save" class="primary">Kaydet</button><span id="set-state" class="muted"></span></div>
+  </div>
+
+  <div class="panel narrow theme-panel">
+    <h2>Görünüm</h2>
+    <p class="muted">Otomatik seçersen iPhone'un açık/koyu ayarına uyar.</p>
+    <div class="seg theme-seg" id="theme-seg"><button data-v="auto">Otomatik</button><button data-v="light">Açık</button><button data-v="dark">Koyu</button></div>
+  </div>
+
+  <div class="panel narrow phone-panel" id="phone-panel">
+    <h2>Telefon</h2>
+    <p class="muted">Kariyer'i telefonunda uygulama gibi kullan. Bilgisayarında uygulama açıkken telefonun aynı Wi-Fi'a bağlı olmalı.</p>
+    <label class="switch-row"><span><b>Telefondan erişim</b><small>Kapalıyken başka hiçbir cihaz bağlanamaz.</small></span>
+      <span class="sw"><input type="checkbox" id="ph-on"><i></i></span></label>
+    <div id="ph-body" class="hidden">
+      <div class="ph-grid">
+        <div class="ph-qr" id="ph-qr"></div>
+        <ol class="ph-steps">
+          <li>Telefonunun kamerasıyla bu QR kodu okut.</li>
+          <li>Açılan sayfada tarayıcı menüsünden <b>Ana ekrana ekle</b>'ye bas (iPhone'da Paylaş → Ana Ekrana Ekle).</li>
+          <li>Artık ana ekrandaki <b>Kariyer</b> simgesiyle açılır.</li>
+        </ol>
+      </div>
+      <p class="muted small" id="ph-url"></p>
+      <p class="muted small">Windows ilk seferde "ağ erişimine izin ver" diye sorarsa <b>Özel ağlar</b>'ı işaretleyip izin ver. QR kodu başkasıyla paylaşma; paylaştıysan <button id="ph-reset" class="linkbtn">yeni kod oluştur</button>, eski kod çalışmaz.</p>
+    </div>
+  </div>
+</section>
+
+<div id="drawer-bg" class="drawer-bg hidden"></div>
+<aside id="drawer" class="drawer hidden"></aside>
+<script src="static/vendor/qrcode.js"></script>
+<script src="static/cloud.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

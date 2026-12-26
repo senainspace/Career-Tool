@@ -1,0 +1,17 @@
+{
+  "name": "Kariyer – başvuru asistanı",
+  "short_name": "Kariyer",
+  "description": "İş, staj ve Erasmus ilanları; ilana özel CV.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e0f0d",
+  "theme_color": "#0e0f0d",
+  "icons": [
+    { "src": "static/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "static/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
