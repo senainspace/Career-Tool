@@ -409,7 +409,7 @@ function jobCard(j) {
     h("div", { class: "jc-meta" },
       ...[CAT_LABEL[j.category] || "İş",
           MODE[(j.work_mode || "").toLowerCase()] || (j.remote ? "Uzaktan" : ""),
-          j.remote ? "" : distLabel(j)].filter(Boolean).map((t) => h("span", {}, t))),
+          !j.remote && j.distance_km >= 40 ? distLabel(j) : ""].filter(Boolean).map((t) => h("span", {}, t))),
     j.summary ? h("div", { class: "jc-sum" }, j.summary) : null,
     h("div", { class: "jc-tags" },
       h("span", { class: j.eligibility }, ELIG_LABEL[j.eligibility] || "Belirsiz"),
