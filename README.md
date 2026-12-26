@@ -23,10 +23,28 @@ The app follows the iPhone's appearance setting, or you can pick one in Settings
 
 ## On the web
 
-On a computer the same app opens as a full dashboard: job board with filters, and a CV studio with the live editor and the AI agent side by side.
+On a computer the same app opens as a full dashboard.
+
+### Home
 
 <p align="center">
-  <img src="docs/screens-web.png" alt="Carrier Tool on the web" width="880">
+  <img src="docs/web-home.png" alt="Home page on the web" width="100%">
+</p>
+
+### Job board
+
+Filters on the left, postings sorted by distance with a match score.
+
+<p align="center">
+  <img src="docs/web-jobs.png" alt="Job board on the web" width="100%">
+</p>
+
+### CV studio
+
+The CV in a live editor, with the overview and the AI agent next to it.
+
+<p align="center">
+  <img src="docs/web-studio.png" alt="CV studio on the web" width="100%">
 </p>
 
 <sub>Screenshots use sample data.</sub>
