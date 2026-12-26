@@ -88,11 +88,11 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .b-best .go { background: var(--on-accent); color: var(--accent); }
 /* KPI'lar: görseldeki gibi 2 sütun küçük kartlar */
 .b-kpis { grid-template-columns: 1fr 1fr; gap: 12px; }
-.b-kpis .hk { padding: 16px; border-radius: 22px; gap: 6px; }
+.b-kpis .hk { padding: 16px; border-radius: 22px; gap: 10px; }
 .b-kpis .hk .ic { width: 34px; height: 34px; background: color-mix(in srgb, var(--accent) 45%, var(--solid)); color: var(--on-accent); }
 html:not(.theme-light) .b-kpis .hk .ic { background: var(--solid); color: var(--accent); }
 .b-kpis .hk .v { font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
-.b-kpis .hk .l { font-size: 13px; color: var(--muted); }
+.b-kpis .hk .l { font-size: 13px; color: var(--muted); margin-left: -4px; line-height: 1.2; }
 .bc-h .pre { font-size: 13px; }
 .bc-h .t { font-size: 20px; font-weight: 650; }
 .b-top .line-row { background: var(--solid); border-radius: 16px; }
