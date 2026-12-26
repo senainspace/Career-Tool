@@ -357,6 +357,7 @@ const ICON = {
   pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
+  hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 };
 const svg = (name) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.innerHTML = ICON[name]; return e; };
 const MODE = { remote: "Uzaktan", uzaktan: "Uzaktan", hybrid: "Hibrit", hibrit: "Hibrit", onsite: "Ofiste", ofis: "Ofiste" };
@@ -671,6 +672,7 @@ const sanitizeDoc = (html) => {
 
 async function loadCv(key) {
   const { html } = await api(`/api/cv/${key}`);
+  if (key !== deskKey) return false;  // bu arada başka bir belge seçildiyse eskisini yazma
   cv.innerHTML = sanitizeDoc(html);
   applyDocLook();
   ensureBids();
@@ -735,6 +737,7 @@ $("#t-reset").addEventListener("click", async () => {
   if (!confirm("Bu ilan için yaptığın değişiklikler silinip ana CV'ye dönülsün mü?")) return;
   const { html } = await api(`/api/cv/${deskKey}/reset`, { method: "POST" });
   cv.innerHTML = sanitizeDoc(html); applyDocLook(); ensureBids(); $("#d-edits").replaceChildren();
+  HIST.runs = []; renderHist(); saveHist();
 });
 
 /* ---------- Masa: ilan seçimi ve analiz */
@@ -759,7 +762,8 @@ async function selectDeskJob(key, open = true) {
     $("#d-job").value = key;
   }
   $("#d-edits").replaceChildren(); $("#d-questions").replaceChildren(); $("#d-log").classList.add("hidden");
-  await loadCv(key);
+  if ((await loadCv(key)) === false || deskKey !== key) return;
+  loadHist(key);
   const j = JOBS.find((x) => x.id === key);
   $("#d-analysis-panel").classList.toggle("hidden", !j);
   $("#d-chat").replaceChildren();
@@ -984,8 +988,11 @@ let ovTimer = null;
 cv.addEventListener("input", () => { clearTimeout(ovTimer); ovTimer = setTimeout(renderOverviewDesk, 800); });
 
 /* ---------- Masa: agent düzenlemeleri */
-$$(".chip.q").forEach((c) => c.addEventListener("click", () => { $("#d-instr").value = c.dataset.q; }));
+$$(".chip.q").forEach((c) => c.addEventListener("click", () => { const t = $("#d-instr"); t.value = c.dataset.q; t.dispatchEvent(new Event("input")); t.focus(); }));
+$("#d-instr").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; });
+$("#d-instr").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#d-tailor").click(); });
 $("#d-tailor").addEventListener("click", async () => {
+  if ($("#d-tailor").disabled) return;
   await saveNow();
   if ($("#d-remember").checked && $("#d-instr").value.trim()) {
     try {
@@ -998,18 +1005,29 @@ $("#d-tailor").addEventListener("click", async () => {
   const blocks = getBlocks();
   const snapshot = Object.fromEntries(blocks.map((b) => [b.bid, b.html]));
   deskTab("ag");
-  bubble("me", $("#d-instr").value.trim() || "CV'yi bu ilana en uygun hale getir.");
+  const run = { id: uid(), at: Date.now(), instr: instr0.trim() || "CV'yi bu ilana en uygun hale getir.", summary: "", changes: [], running: true };
+  HIST.runs.unshift(run); renderHist();
+  $("#d-instr").value = ""; $("#d-instr").style.height = "";
   $("#d-tailor").disabled = true;
   try {
     const res = await runTask(api("/api/tailor", { method: "POST", body: {
-      blocks, job_id: deskKey === "base" ? null : deskKey, instruction: $("#d-instr").value,
+      blocks, job_id: deskKey === "base" ? null : deskKey, instruction: instr0,
     } }), $("#d-log"));
-    $("#d-log").append(h("div", { class: "done" }, res.summary || "Bitti."));
-    bubble("ai", (res.summary || "Bitti.") + (res.edits?.length ? ` (${res.edits.length} değişiklik)` : ""));
-    $("#d-instr").value = "";
+    run.running = false;
+    run.summary = res.summary || "";
+    run.changes = (res.edits || []).map((e) => {
+      const t = blockByBid(e.bid);
+      return { id: uid(), e, state: "new", op: e.op, reason: e.reason || "", sec: t ? secOf(t) : "" };
+    });
+    if (!run.changes.length && (res.questions || []).length) HIST.runs = HIST.runs.filter((r) => r !== run);
+    $("#d-log").classList.add("hidden");
     renderQuestions(res.questions || [], instr0, !!res.pre);
-    await playEdits(res.edits || [], snapshot);
-  } catch (_) {} finally { $("#d-tailor").disabled = false; }
+    renderHist();
+    await playEdits(run, snapshot);
+  } catch (err) {
+    run.running = false; run.error = String(err.message || err);
+    renderHist();
+  } finally { $("#d-tailor").disabled = false; saveHist(); }
 });
 
 /* Agent'ın soruları: her sorunun altında cevap kutusu. Cevaplar Sena.md'ye kaydedilir (bir daha sorulmasın)
@@ -1046,69 +1064,245 @@ function renderQuestions(questions, lastInstr, pre = false) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function playEdits(edits, snapshot) {
+
+/* ---------- Agent değişiklik geçmişi: her turun her değişikliği kalıcı kaydedilir (önce/sonra, zaman),
+   tek tek ya da turca geri alınabilir; sayfa kapanıp açılsa da geri alma çalışır (bloklar data-bid ile bulunur). */
+let HIST = { runs: [] }, HIST_KEY = null, histTimer = null;
+const uid = () => Math.random().toString(36).slice(2, 10);
+const plainOf = (html) => { const d = document.createElement("div"); d.innerHTML = html || ""; return d.textContent.replace(/\s+/g, " ").trim(); };
+const blockByBid = (b) => (b ? cv.querySelector(`[data-bid="${CSS.escape(b)}"]`) : null);
+const OPN = { replace: "değiştirildi", insert_after: "eklendi", delete: "silindi", replace_section: "yeniden yazıldı" };
+function secOf(el) {
+  let n = el;
+  while (n && n.parentElement !== cv) n = n.parentElement;
+  if (!n) return "";
+  if (n.tagName === "H2") return n.textContent.trim();
+  for (let x = n.previousElementSibling; x; x = x.previousElementSibling) if (x.tagName === "H2") return x.textContent.trim();
+  return "Üst bilgi";
+}
+const cleanOuter = (el) => { const c = el.cloneNode(true); c.classList?.remove("flash", "ghost-add"); c.removeAttribute?.("data-pending");
+  $$(".flash,.ghost-add", c).forEach((x) => x.classList.remove("flash", "ghost-add")); return c.outerHTML; };
+const fromHtml = (html) => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild; };
+const flash = (el) => { if (!el) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
+
+async function loadHist(key) {
+  if (key !== deskKey) return;
+  HIST_KEY = key; HIST = { runs: [] }; renderHist();
+  try { const r = await api(`/api/cv-history/${key}`); if (HIST_KEY === key && deskKey === key && r && Array.isArray(r.runs)) HIST = r; } catch (_) {}
+  if (deskKey !== key) return;
+  HIST.runs.forEach((r) => { if (r.running) { r.running = false; r.error = r.error || "Yarıda kaldı"; } });
+  renderHist();
+}
+function saveHist() {
+  const key = HIST_KEY; if (!key) return;
+  clearTimeout(histTimer);
+  const data = { runs: HIST.runs.slice(0, 20).map((r) => ({ ...r, running: false })) };
+  histTimer = setTimeout(() => api(`/api/cv-history/${key}`, { method: "PUT", body: data }).catch(() => {}), 800);
+}
+
+async function playEdits(run, snapshot) {
   const live = $("#d-live").checked;
-  const box = $("#d-edits");
-  box.replaceChildren(h("strong", {}, `${edits.length} değişiklik`));
-  for (const e of edits) {
-    const card = h("div", { class: "edit" });
-    box.append(card);
-    const target = cv.querySelector(`[data-bid="${CSS.escape(e.bid)}"]`);
-    const conflict = !target || (snapshot[e.bid] != null && target.innerHTML !== snapshot[e.bid]);
-    const state = { e, card, undo: null };
-    if (live && !conflict) { applyEdit(state); await sleep(650); }
-    else renderEditCard(state, conflict ? "Bu kısmı sen değiştirmişsin, onayını bekliyor." : "");
+  for (const ch of run.changes) {
+    const target = blockByBid(ch.e.bid);
+    const conflict = !target || (snapshot[ch.e.bid] != null && target.innerHTML !== snapshot[ch.e.bid]);
+    if (live && !conflict) { applyChange(ch); renderHist(ch.id); await sleep(650); }
+    else {
+      ch.state = "pending";
+      ch.note = !target ? "Hedef kısım bulunamadı." : conflict ? "Bu kısmı sen değiştirmişsin, onayını bekliyor." : "";
+      if (target) target.dataset.pending = "1";
+      renderHist();
+    }
   }
   try { await fixTemplate(true); } catch (_) {}
   try { renderOverviewDesk(); } catch (_) {}
-  scheduleSave();
+  scheduleSave(); saveHist();
 }
 
-function applyEdit(state) {
-  const { e } = state;
-  const target = cv.querySelector(`[data-bid="${CSS.escape(e.bid)}"]`);
-  if (!target) { renderEditCard(state, "Hedef kısım artık yok."); return; }
-  state.before = (target.textContent || "").trim().slice(0, 600);
+function applyChange(ch) {
+  const e = ch.e;
+  const target = blockByBid(e.bid);
+  if (!target) { ch.state = "failed"; ch.note = "Hedef kısım artık yok."; return false; }
+  ch.sec = ch.sec || secOf(target);
   target.removeAttribute("data-pending");
   target.scrollIntoView({ behavior: "smooth", block: "center" });
   const html = sanitize(e.html || "");
   if (e.op === "replace") {
     const prev = target.innerHTML;
     const oldR = target.querySelector(":scope > span.r");
+    ch.before = plainOf(prev);
     target.innerHTML = html;
     if (oldR && !target.querySelector(":scope > span.r")) keepRight(target, oldR);
-    target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
-    state.undo = () => { target.innerHTML = prev; };
+    flash(target);
+    ch.after = plainOf(target.innerHTML);
+    ch.u = { op: "replace", bid: e.bid, prev };
   } else if (e.op === "insert_after") {
     const tag = e.tag || target.tagName.toLowerCase();
     const el = document.createElement(tag);
     el.innerHTML = html; el.dataset.bid = newBid();
     if (target.tagName.toLowerCase() === tag) copyLook(target, el);
     el.classList.add("ghost-add");
-    if (tag === "li" && target.tagName !== "LI") {
-      const ul = document.createElement("ul"); ul.append(el); target.after(ul);
-      state.undo = () => ul.remove();
-    } else if (tag !== "li" && target.tagName === "LI") {
-      target.closest("ul,ol").after(el); state.undo = () => el.remove();
-    } else { target.after(el); state.undo = () => el.remove(); }
+    if (tag === "li" && target.tagName !== "LI") { const ul = document.createElement("ul"); ul.append(el); target.after(ul); }
+    else if (tag !== "li" && target.tagName === "LI") target.closest("ul,ol").after(el);
+    else target.after(el);
+    ch.before = ""; ch.after = plainOf(el.innerHTML);
+    ch.u = { op: "insert", bids: [el.dataset.bid] };
   } else if (e.op === "replace_section") {
-    // h2 başlığının altındaki her şeyi (bir sonraki h2'ye kadar) yeni bloklarla değiştir
     const old = [];
     for (let n = target.nextSibling; n && !(n.nodeType === 1 && n.tagName === "H2"); n = n.nextSibling) old.push(n);
+    const oldEls = old.filter((n) => n.nodeType === 1);
     const frag = buildSection(e.html || "");
-    matchSectionLook(old.filter((n) => n.nodeType === 1), [...frag.childNodes].filter((n) => n.nodeType === 1));
-    const added = [...frag.childNodes];
+    matchSectionLook(oldEls, [...frag.childNodes].filter((n) => n.nodeType === 1));
+    const added = [...frag.childNodes].filter((n) => n.nodeType === 1);
+    ch.before = oldEls.map((n) => n.textContent.replace(/\s+/g, " ").trim()).join("\n");
+    ch.u = { op: "section", h2: e.bid, old: oldEls.map(cleanOuter), nb: [] };
     old.forEach((n) => n.remove());
     target.after(frag);
-    added.forEach((n) => { if (n.nodeType === 1) { n.classList.add("ghost-add"); } });
-    target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
-    state.undo = () => { added.forEach((n) => n.remove()); let at = target; old.forEach((n) => { at.after(n); at = n; }); };
+    added.forEach((n) => {
+      n.classList.add("ghost-add");
+      if (!n.dataset.bid && /^(H1|H2|H3|P|LI)$/.test(n.tagName)) n.dataset.bid = newBid();
+      if (n.dataset.bid) ch.u.nb.push(n.dataset.bid);
+      $$("[data-bid]", n).forEach((x) => ch.u.nb.push(x.dataset.bid));
+    });
+    ch.after = added.map((n) => n.textContent.replace(/\s+/g, " ").trim()).join("\n");
+    flash(target);
   } else if (e.op === "delete") {
-    const parent = target.parentNode, next = target.nextSibling;
+    const pe = target.previousElementSibling, ne = target.nextElementSibling, par = target.parentElement;
+    ch.before = plainOf(target.innerHTML); ch.after = "";
+    ch.u = { op: "delete", html: cleanOuter(target), prev: pe?.dataset.bid || null, next: ne?.dataset.bid || null,
+             pprev: par && par !== cv ? par.previousElementSibling?.dataset.bid || null : null, li: target.tagName === "LI" };
     target.remove();
-    state.undo = () => parent.insertBefore(target, next);
+    if (par && par !== cv && /^(UL|OL)$/.test(par.tagName) && !par.children.length) par.remove();
   }
-  renderEditCard(state, "", true);
+  ch.before = (ch.before || "").slice(0, 1500); ch.after = (ch.after || "").slice(0, 1500);
+  ch.state = "applied"; ch.at = Date.now(); delete ch.note;
+  return true;
+}
+
+function removeByBid(b) {
+  const el = blockByBid(b); if (!el) return;
+  const par = el.parentElement; el.remove();
+  if (par && par !== cv && /^(UL|OL)$/.test(par.tagName) && !par.children.length) par.remove();
+}
+function undoChange(ch) {
+  const u = ch.u; if (!u) return false;
+  if (u.op === "replace") {
+    const el = blockByBid(u.bid); if (!el) return false;
+    el.innerHTML = u.prev; flash(el); el.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (u.op === "insert") {
+    u.bids.forEach(removeByBid);
+  } else if (u.op === "section") {
+    const h2 = blockByBid(u.h2); if (!h2) return false;
+    u.nb.forEach(removeByBid);
+    let at = h2;
+    u.old.forEach((html) => { const n = fromHtml(html); if (n) { at.after(n); at = n; } });
+    flash(h2); h2.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (u.op === "delete") {
+    const n = fromHtml(u.html); if (!n) return false;
+    const prev = blockByBid(u.prev), next = blockByBid(u.next), pp = blockByBid(u.pprev);
+    if (prev) prev.after(n);
+    else if (next) next.before(n);
+    else if (u.li) { const ul = document.createElement("ul"); ul.append(n); pp ? pp.after(ul) : cv.append(ul); }
+    else pp ? pp.after(n) : cv.append(n);
+    flash(n); n.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  ch.state = "undone"; ch.undoneAt = Date.now();
+  return true;
+}
+function afterHistChange() {
+  try { renderOverviewDesk(); } catch (_) {}
+  scheduleSave(); saveHist();
+}
+function undoOne(ch, run) {
+  if (!undoChange(ch)) { ch.note = "Bu kısım sonradan değişmiş ya da silinmiş, geri alınamadı."; renderHist(); return; }
+  renderHist(); afterHistChange();
+  askWhy(ch, "geri_alindi");
+}
+function undoRun(run) {
+  const list = run.changes.filter((c) => c.state === "applied").reverse();
+  let fail = 0;
+  for (const ch of list) if (!undoChange(ch)) { fail++; ch.note = "Bu kısım sonradan değişmiş, geri alınamadı."; }
+  run.undoneAt = Date.now();
+  renderHist(); afterHistChange();
+}
+function applyPending(ch) {
+  if (applyChange(ch)) { renderHist(ch.id); afterHistChange(); } else renderHist();
+}
+function rejectPending(ch) {
+  blockByBid(ch.e.bid)?.removeAttribute("data-pending");
+  ch.state = "rejected"; renderHist(); saveHist();
+  askWhy(ch, "reddedildi");
+}
+function askWhy(ch, kind) {
+  const li = $(`#d-hist [data-cid="${ch.id}"]`); if (!li) return;
+  sendFeedback({ e: ch.e, before: ch.before || "", fbId: ch.id }, kind, li);
+}
+
+const fmtWhen = (t) => {
+  const d = new Date(t), now = new Date();
+  const hm = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 864e5);
+  return diff === 0 ? `Bugün ${hm}` : diff === 1 ? `Dün ${hm}` : `${d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })} ${hm}`;
+};
+const secName = (x) => { const L = cv.lang === "tr" ? "tr" : "en"; x = (x || "CV").trim();
+  return x === x.toLocaleUpperCase(L) ? x.toLocaleLowerCase(L).replace(/^./, (c) => c.toLocaleUpperCase(L)) : x; };
+const STATE_TXT = { undone: "Geri alındı", rejected: "Reddedildi", failed: "Uygulanamadı" };
+function renderChange(ch, run) {
+  const op = ch.op || ch.e?.op;
+  const li = h("li", { class: `ag-c ${ch.state}`, "data-cid": ch.id });
+  const btns = h("div", { class: "ag-c-act" });
+  if (ch.state === "applied") btns.append(h("button", { class: "pill", onclick: (ev) => { ev.stopPropagation(); undoOne(ch, run); } }, "Geri al"));
+  else if (ch.state === "pending") btns.append(
+    h("button", { class: "pill primary", onclick: (ev) => { ev.stopPropagation(); applyPending(ch); } }, "Uygula"),
+    h("button", { class: "pill", onclick: (ev) => { ev.stopPropagation(); rejectPending(ch); } }, "Reddet"));
+  else if (STATE_TXT[ch.state]) btns.append(h("span", { class: "ag-c-st" }, STATE_TXT[ch.state]));
+  const before = ch.state === "pending" ? plainOf(blockByBid(ch.e.bid)?.innerHTML || "") : ch.before;
+  const after = ch.state === "pending" ? (op === "delete" ? "" : plainOf(ch.e.html)) : ch.after;
+  const diff = h("div", { class: "ag-diff" },
+    ...[before ? h("div", { class: "del" }, h("span", { class: "lab" }, "Önce"), h("p", {}, before)) : null,
+        after ? h("div", { class: "ins" }, h("span", { class: "lab" }, op === "insert_after" ? "Eklenen" : "Sonra"), h("p", {}, after)) : null,
+        ch.note ? h("p", { class: "ag-note" }, ch.note) : null,
+        ch.state === "applied" || ch.state === "pending" ? h("button", { class: "ag-goto", onclick: (ev) => { ev.stopPropagation();
+          const b = ch.u?.bid || ch.u?.h2 || ch.u?.bids?.[0] || ch.e?.bid; const el = blockByBid(b);
+          if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); flash(el); } } }, "Belgede göster") : null].filter(Boolean));
+  const top = h("div", { class: "ag-c-top" },
+    h("span", { class: `ag-dot ${op}` }),
+    h("div", { class: "ag-c-txt" },
+      h("div", { class: "ag-c-t" }, h("b", {}, secName(ch.sec)), ` ${OPN[op] || op}`),
+      ch.reason ? h("div", { class: "ag-c-r" }, ch.reason) : null),
+    btns);
+  top.addEventListener("click", () => li.classList.toggle("open"));
+  li.append(top, diff);
+  if (ch.note && ch.state !== "pending") li.classList.add("open");
+  return li;
+}
+function renderHist(highlight) {
+  const box = $("#d-hist"); if (!box) return;
+  const runs = HIST.runs;
+  const total = runs.reduce((n, r) => n + r.changes.filter((c) => c.state === "applied").length, 0);
+  $("#d-hist-count").textContent = total ? `${total} değişiklik uygulandı` : "";
+  if (!runs.length) {
+    box.replaceChildren(h("div", { class: "ag-empty" },
+      h("div", { class: "ag-empty-ic" }, svg("hist")),
+      h("b", {}, "Henüz değişiklik yok"),
+      h("p", {}, "Agent'a bir şey yaptırdığında, değiştirdiği her satır önce ve sonra haliyle burada durur. Beğenmediğini tek dokunuşla geri alırsın.")));
+    return;
+  }
+  box.replaceChildren(...runs.map((run) => {
+    const applied = run.changes.filter((c) => c.state === "applied").length;
+    const n = run.changes.length;
+    const meta = run.running ? "Çalışıyor…" : run.error ? `${fmtWhen(run.at)} · hata` : `${fmtWhen(run.at)} · ${n ? `${n} değişiklik` : "değişiklik yok"}`;
+    const head = h("div", { class: "ag-run-h" },
+      h("div", { class: "ag-run-ht" }, h("div", { class: "ag-run-t" }, run.instr), h("div", { class: "ag-run-m" }, run.running ? h("span", { class: "spin" }) : null, meta)),
+      applied > 1 ? h("button", { class: "pill", onclick: () => undoRun(run) }, "Tümünü geri al")
+        : n && !applied && run.changes.every((c) => c.state === "undone") ? h("span", { class: "ag-c-st" }, "Tümü geri alındı") : null);
+    const card = h("div", { class: `ag-run${run.running ? " running" : ""}` }, head,
+      run.summary ? h("p", { class: "ag-run-s" }, run.summary) : null,
+      run.error ? h("p", { class: "ag-run-s err" }, run.error) : null,
+      n ? h("ul", { class: "ag-chg" }, ...run.changes.map((ch) => renderChange(ch, run))) : null);
+    return card;
+  }));
+  if (highlight) { const li = $(`#d-hist [data-cid="${highlight}"]`); if (li) { li.classList.add("just"); setTimeout(() => li.classList.remove("just"), 1200); } }
 }
 
 /* ---------- Biçim koruma: agent bir şey ekleyince girinti, hizalama ve tarih konumu bozulmasın */
@@ -1255,35 +1449,6 @@ function buildSection(html) {
   return frag;
 }
 
-function renderEditCard(state, note = "", applied = false) {
-  const { e, card } = state;
-  const opName = { replace: "değiştirildi", insert_after: "eklendi", delete: "silindi", replace_section: "bölüm yeniden kuruldu" }[e.op] || e.op;
-  card.className = `edit ${applied ? "applied" : "pending"}`;
-  const target = cv.querySelector(`[data-bid="${CSS.escape(e.bid)}"]`);
-  if (!applied && target) target.dataset.pending = "1";
-  const preview = h("div", { class: "new" });
-  if (e.op === "replace_section") preview.append(buildSection(e.html || "")); else preview.innerHTML = sanitize(e.html || "");
-  card.replaceChildren(...[
-    h("div", { class: "op" }, applied ? opName : `öneri: ${opName}`),
-    h("div", {}, e.reason || ""),
-    e.op !== "delete" ? preview : null,
-    note ? h("div", { class: "muted" }, note) : null,
-    h("div", { class: "btns" },
-      applied
-        ? h("button", { class: "small", onclick: () => {
-            state.undo?.(); card.className = "edit undone";
-            card.querySelector(".btns").replaceChildren(h("span", { class: "muted" }, "geri alındı"));
-            scheduleSave();
-            sendFeedback(state, "geri_alindi", card);
-          } }, "Geri al")
-        : [h("button", { class: "small primary", onclick: () => { applyEdit(state); scheduleSave(); } }, "Uygula"),
-           h("button", { class: "small", onclick: () => {
-             target?.removeAttribute("data-pending"); card.className = "edit undone";
-             card.querySelector(".btns").replaceChildren(h("span", { class: "muted" }, "reddedildi"));
-             sendFeedback(state, "reddedildi", card);
-           } }, "Reddet")])].filter(Boolean));
-}
-
 /* ---------- Agent'ı eğitmek: kalıcı kurallar + beğenilmeyen düzenlemelerden öğrenme */
 async function loadRules() {
   try { $("#d-rules").value = (await api("/api/cv-rules")).md || ""; } catch (_) {}
@@ -1298,7 +1463,7 @@ function sendFeedback(state, kind, card) {
   const plain = (html) => { const d = document.createElement("div"); d.innerHTML = html || ""; return d.textContent.trim(); };
   const body = { id, kind, op: state.e.op, after: plain(state.e.html).slice(0, 600), before: state.before || "", reason: "" };
   api("/api/cv-feedback", { method: "POST", body }).catch(() => {});
-  const inp = h("input", { placeholder: "Neden beğenmedin? (isteğe bağlı, agent bundan öğrenir)" });
+  const inp = h("input", { placeholder: "Neden? (isteğe bağlı, agent öğrenir)" });
   const ok = h("button", { class: "small" }, "Gönder");
   const send = () => {
     if (!inp.value.trim()) return;

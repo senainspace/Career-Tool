@@ -1,5 +1,5 @@
 /* Kariyer uygulama kabuğu: önce ağ, ağ yoksa son kaydedilen sürüm. Veriler (/api) hep canlı. */
-const CACHE = "kariyer-v8";
+const CACHE = "kariyer-v9";
 const SHELL = ["./", "static/style.css", "static/app.js", "static/cloud.js", "static/vendor/qrcode.js",
   "static/fonts/inter-latin.woff2", "static/fonts/inter-latin-ext.woff2",
   "static/icons/icon-192.png", "manifest.webmanifest"];

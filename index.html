@@ -207,28 +207,29 @@ window.KARIYER_THEME=t;})();</script>
       </div>
 
       <div id="dt-ag" class="dk-pane hidden">
-        <div class="ag-intro">Agent CV'yi soldaki belgede senin gözünün önünde değiştirir. Beğenmediğini <b>Geri al</b>, nedenini yazarsan bir dahakine dikkat eder.</div>
-        <div id="d-chat" class="chat"></div>
-        <div id="d-log" class="tasklog hidden"></div>
-        <div id="d-questions"></div>
-        <div id="d-edits"></div>
         <div class="ag-compose">
-          <div class="chips">
-          <button class="chip q" data-q="CV'yi bu ilana en uygun hale getir.">İlana göre uyarla</button>
-          <button class="chip q" data-q="Özet bölümünü bu ilana göre güçlendir, 3-4 satırı geçmesin.">Özeti güçlendir</button>
-          <button class="chip q" data-q="İlandaki anahtar kelimeleri, CV'de karşılığı olan yerlere doğal şekilde yerleştir.">Anahtar kelimeleri işle</button>
-          <button class="chip q" data-q="CV'yi kısalt, tek sayfaya sığacak hale getir; en az ilgili maddeleri çıkar.">Tek sayfaya indir</button>
-          <button class="chip q" data-q="Madde işaretlerini etki ve sonuç odaklı, güçlü fiillerle yeniden yaz. Rakam uydurma.">Maddeleri güçlendir</button>
-        </div>
-          <textarea id="d-instr" rows="3" placeholder="Talimatını yaz: örn. 'Projeleri bu ilana göre değiştir', 'İngilizcemi C1 olarak belirt'"></textarea>
-          <div class="row">
-            <div class="ag-opts">
-              <label class="check remember"><input type="checkbox" id="d-remember"> Kalıcı kural yap</label>
-              <label class="dk-live" title="Agent'ın değişikliklerini belgede anında uygula"><input type="checkbox" id="d-live" checked><span></span>Canlı uygula</label>
-            </div>
-            <button id="d-tailor" class="primary">Agent'a yaptır</button>
+          <div class="ag-input">
+            <textarea id="d-instr" rows="1" placeholder="Agent'a ne yapsın?"></textarea>
+            <button id="d-tailor" class="ag-send" aria-label="Agent'a gönder" title="Agent'a gönder"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
+          <div class="ag-chips">
+            <button class="chip q" data-q="CV'yi bu ilana en uygun hale getir.">İlana göre uyarla</button>
+            <button class="chip q" data-q="Özet bölümünü bu ilana göre güçlendir, 3-4 satırı geçmesin.">Özeti güçlendir</button>
+            <button class="chip q" data-q="İlandaki anahtar kelimeleri, CV'de karşılığı olan yerlere doğal şekilde yerleştir.">Anahtar kelimeler</button>
+            <button class="chip q" data-q="CV'yi kısalt, tek sayfaya sığacak hale getir; en az ilgili maddeleri çıkar.">Tek sayfaya indir</button>
+            <button class="chip q" data-q="Madde işaretlerini etki ve sonuç odaklı, güçlü fiillerle yeniden yaz. Rakam uydurma.">Maddeleri güçlendir</button>
+          </div>
+          <div class="ag-opts">
+            <label class="ag-opt" title="Değişiklikler belgede hemen uygulanır; kapalıysa önce senin onayını bekler"><input type="checkbox" id="d-live" checked><span class="sw"></span>Hemen uygula</label>
+            <label class="ag-opt" title="Bu talimat kalıcı kurallarına eklenir"><input type="checkbox" id="d-remember"><span class="sw"></span>Kural olarak sakla</label>
           </div>
         </div>
+        <div id="d-log" class="tasklog hidden"></div>
+        <div id="d-questions"></div>
+        <div class="ag-hist-head"><h3>Değişiklikler</h3><span id="d-hist-count"></span></div>
+        <div id="d-hist" class="ag-hist"></div>
+        <div id="d-chat" class="hidden"></div>
+        <div id="d-edits" class="hidden"></div>
         <details class="rules" id="d-rulesbox">
           <summary>Kurallarım <span class="muted">· agent her düzenlemede bunlara uyar</span></summary>
           <textarea id="d-rules" rows="9"></textarea>

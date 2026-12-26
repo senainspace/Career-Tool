@@ -263,6 +263,14 @@
       if (own != null) return { html: own, own: true };
       return { html: (await readText("cvs/base.html")) || "", own: false };
     }
+    if ((m = p.match(/^\/api\/cv-history\/([^/]+)$/))) {
+      const key = decodeURIComponent(m[1]).replace(/[^\w-]/g, "") || "base";
+      if (method === "PUT") {
+        await writeFile(`cv_gecmis/${key}.json`, JSON.stringify({ runs: (body.runs || []).slice(0, 20) }), "telefon: CV değişiklik geçmişi");
+        return { ok: true };
+      }
+      return (await readJSON(`cv_gecmis/${key}.json`, { runs: [] }).catch(() => ({ runs: [] }))) || { runs: [] };
+    }
     if (p === "/api/cv-rules") {
       if (method === "PUT") { await writeFile("cv_kurallarim.md", (body.md || "").trim() + "\n", "telefon: kurallar"); return { ok: true }; }
       return { md: (await readText("cv_kurallarim.md")) || "" };
