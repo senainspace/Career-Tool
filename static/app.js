@@ -411,7 +411,7 @@ function renderOverview() {
     bestJob ? h("span", { class: "go" }, "Detayı gör →") : null);
   const name = ((PROFILE.md || "").match(/^#\s*([^\s#]+)/m) || [])[1] || "";
   const nUygun = JOBS.filter((j) => j.eligibility === "uygun").length;
-  $("#hero-h").replaceChildren(`Merhaba${name ? " " + name : ""} `, h("span", { class: "hl" }, "✦"), h("br"),
+  $("#hero-h").replaceChildren(`Merhaba${name ? " " + name : ""}`, h("br"),
     nUygun ? `${nUygun} ilan sana uygun.` : "ilanların hazırlanıyor.");
   const byC = new Map();
   act.forEach((j) => { const c = j.place_country || "Bilinmiyor"; byC.set(c, (byC.get(c) || 0) + 1); });
@@ -934,7 +934,7 @@ function renderOverviewDesk() {
       : `${sec.name} bölümünü daha net ve etkili hale getir; uydurma bilgi ekleme.`));
     const n = sec.name.toLocaleLowerCase("tr");
     const ico = /summar|özet|profil|about/.test(n) ? "≡" : /educa|eğitim/.test(n) ? "🎓" : /exper|deneyim|work/.test(n) ? "💼"
-      : /project|proje/.test(n) ? "▣" : /skill|beceri|additional|ek bilgi/.test(n) ? "✦" : /certif|sertifika/.test(n) ? "✪" : /lang|dil/.test(n) ? "文" : "•";
+      : /project|proje/.test(n) ? "▣" : /skill|beceri|additional|ek bilgi/.test(n) ? "◆" : /certif|sertifika/.test(n) ? "✪" : /lang|dil/.test(n) ? "文" : "•";
     const done = kws.length ? hit > 0 : sec.text.trim().length > 20;
     return h("div", { class: "ov-sec" }, h("span", { class: "ico" }, ico), h("span", { class: "nm" }, n),
       kws.length ? h("span", { class: "sc" }, `${hit} kelime`) : null, btn, h("span", { class: `dot${done ? " on" : ""}` }, done ? "✓" : ""));
