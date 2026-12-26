@@ -142,3 +142,16 @@ button, a, .jc, .line-row, .hk, .seg button { touch-action: manipulation; }
 input, select, textarea { font-size: 16px !important; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], #cv, .drawer p, .drawer li, .drawer dd, .jc-sum, .tasklog { -webkit-user-select: text; user-select: text; }
+
+/* ilan kartı: daha toplu */
+.jc { padding: 16px; gap: 10px; min-height: 0; }
+.jc-top { grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; }
+.jc-co { margin-top: 2px; }
+.jc-where { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0; font-size: 13px; color: var(--ink2); }
+.jc-where .jc-loc { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink2); }
+.jc-where .jc-meta { font-size: 13px; font-weight: 600; color: var(--ink); }
+.jc-where .jc-meta::before { content: "·"; margin: 0 .5em; color: var(--muted); font-weight: 400; }
+.jc-sum { font-size: 14px; line-height: 1.45; -webkit-line-clamp: 2; }
+.jc-tags { gap: 6px; }
+.jc-foot { padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--border); }
+.jc-act button { width: 36px; height: 36px; }
