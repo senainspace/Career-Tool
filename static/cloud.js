@@ -320,6 +320,80 @@
       el("p", { class: "muted small" }, "Agent ve analiz istekleri GitHub'da sunucu açıldığı için yaklaşık 1 dakika sürer."),
       out);
     tab.prepend(panel);
+    panel.after(pushPanel());
+  }
+
+  /* ---------------- Bildirimler (Web Push) */
+  function u8(b64) {
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+  function pushPanel() {
+    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    const sw = el("input", { type: "checkbox", id: "push-on" });
+    const cNew = el("input", { type: "checkbox", id: "push-new" });
+    const cRem = el("input", { type: "checkbox", id: "push-rem" });
+    const note = el("p", { class: "muted small" });
+    const test = el("button", { type: "button" }, "Deneme bildirimi gönder");
+    const opts = el("div", { class: "push-opts" },
+      el("label", { class: "check" }, cNew, " Uygun yeni ilan bulununca (tarama başına bir özet)"),
+      el("label", { class: "check" }, cRem, " CV'sini düzenlemediğim uygun ilanları hatırlat (günde en fazla bir kez)"),
+      test);
+    const sr = el("label", { class: "switch-row" }, el("span", {}, el("b", {}, "Telefona bildirim"),
+      el("small", {}, "Bildirime dokununca ilgili ilan açılır.")), el("span", { class: "sw" }, sw, el("i")));
+    const panel = el("div", { class: "panel narrow" }, el("h2", {}, "Bildirimler"), sr, opts, note);
+    const say = (t) => { note.textContent = t; };
+    async function reg() { return navigator.serviceWorker.ready; }
+    async function refresh() {
+      if (!supported) { sw.disabled = true; opts.classList.add("hidden"); say("Bu tarayıcı bildirim desteklemiyor. iPhone'da iOS 16.4 ya da sonrası gerekir."); return; }
+      if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) say("iPhone'da bildirimler için uygulamayı ana ekrandan açman gerekir (Paylaş > Ana Ekrana Ekle).");
+      await ready;
+      const ph = await phone();
+      const r = await reg();
+      const sub = await r.pushManager.getSubscription();
+      const mine = !!sub && (ph.push_subs || []).some((x) => x.endpoint === sub.endpoint);
+      sw.checked = mine && Notification.permission === "granted" && (ph.push || {}).enabled !== false;
+      cNew.checked = (ph.push || {}).new !== false;
+      cRem.checked = (ph.push || {}).remind !== false;
+      opts.classList.toggle("hidden", !sw.checked);
+    }
+    sw.addEventListener("change", async () => {
+      if (sw.checked) {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { sw.checked = false; say("Bildirim izni verilmedi. iPhone Ayarlar > Bildirimler > Kariyer'den açabilirsin."); return; }
+        try {
+          say("Açılıyor…");
+          const key = (await readJSON("bildirim.json", {})).vapid_public;
+          if (!key) throw new Error("Bildirim anahtarı henüz hazır değil, ilk taramadan sonra tekrar dene.");
+          const r = await reg();
+          const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+          const js = sub.toJSON();
+          await setPhone((d) => {
+            d.push_subs = [...(d.push_subs || []).filter((x) => x.endpoint !== js.endpoint), { endpoint: js.endpoint, keys: js.keys, added: Date.now() }];
+            d.push = { new: true, remind: true, ...(d.push || {}), enabled: true };
+          }, "telefon: bildirimler açıldı");
+          say("Bildirimler açık. Yeni uygun ilan bulununca haber vereceğim.");
+        } catch (e) { sw.checked = false; say(e.message || "Bildirim açılamadı."); }
+      } else {
+        try {
+          const r = await reg(); const sub = await r.pushManager.getSubscription();
+          const ep = sub && sub.endpoint; if (sub) await sub.unsubscribe();
+          await setPhone((d) => { d.push_subs = (d.push_subs || []).filter((x) => x.endpoint !== ep); }, "telefon: bildirimler kapatıldı");
+          say("Bildirimler kapalı.");
+        } catch (e) { say(e.message); }
+      }
+      opts.classList.toggle("hidden", !sw.checked);
+    });
+    for (const [c, k] of [[cNew, "new"], [cRem, "remind"]])
+      c.addEventListener("change", () => setPhone((d) => { d.push = { ...(d.push || {}), [k]: c.checked }; }, "telefon: bildirim tercihi").catch((e) => say(e.message)));
+    test.addEventListener("click", async () => {
+      const r = await reg();
+      r.showNotification("Kariyer", { body: "Bildirimler çalışıyor. Uygun ilan bulununca böyle haber vereceğim.", icon: "static/icons/icon-192.png", data: { url: "./" } });
+    });
+    refresh().catch(() => {});
+    return panel;
   }
 
   window.CLOUD = {

@@ -166,9 +166,15 @@ function saveF() {
 const CAT_LABEL = { "iş": "İş", staj: "Staj", erasmus: "Erasmus" };
 const STATUSES = ["yeni", "kaydedildi", "başvuruldu", "mülakat", "teklif", "red", "ilgilenmiyorum"];
 
+let OPEN_JOB = new URLSearchParams(location.search).get("job");  // bildirimden gelince o ilanı aç
 async function loadJobs() {
   JOBS = await api("/api/jobs");
   renderJobs();
+  if (OPEN_JOB) {
+    const j = JOBS.find((x) => x.id === OPEN_JOB); OPEN_JOB = null;
+    history.replaceState(null, "", location.pathname);
+    if (j) openDrawer(j);
+  }
 }
 let BEST_ID = null;
 const trn = (x) => (x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
@@ -1355,3 +1361,9 @@ $$("#theme-seg button").forEach((b) => {
   b.classList.toggle("active", b.dataset.v === (window.KARIYER_THEME || "auto"));
   b.addEventListener("click", () => { localStorage.setItem("kariyer_theme", b.dataset.v); location.reload(); });
 });
+
+/* Telefonda iki parmakla yakınlaştırmayı engelle (iOS viewport ayarını yok sayabiliyor) */
+if (matchMedia("(max-width: 700px)").matches) {
+  ["gesturestart", "gesturechange", "gestureend"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}

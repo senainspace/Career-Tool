@@ -959,3 +959,5 @@ button, .jc, .doc, .hk, .b-best, .line-row, .chip { transition: transform .1s ea
 .jc-dates .found-tag { color: var(--ink2); font-weight: 600; }
 .jc-dates .posted { color: var(--muted); }
 .more-btn { display: block; width: 100%; margin-top: 10px; background: var(--solid); color: var(--ink); font-weight: 600; min-height: 44px; }
+.push-opts { margin-top: 10px; display: grid; gap: 4px; }
+.push-opts button { justify-self: start; margin-top: 6px; }

@@ -22,3 +22,21 @@ self.addEventListener("fetch", (e) => {
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./")))
   );
 });
+
+/* Bildirimler (GitHub Actions taramadan sonra gönderir) */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Kariyer", {
+    body: d.body || "", tag: d.tag || "kariyer", icon: "static/icons/icon-192.png", badge: "static/icons/icon-192.png",
+    data: { url: d.url || "./" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) { if ("navigate" in c) return c.navigate(url).then((w) => w && w.focus()); }
+    return self.clients.openWindow(url);
+  }));
+});
