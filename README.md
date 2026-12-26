@@ -1,9 +1,9 @@
-# Carrier Tool
+# Career Tool
 
 **A personal job, internship and Erasmus application assistant — on iPhone and on the web.**
 
 <p align="center">
-  <img src="docs/screens-light.png" alt="Carrier Tool on iPhone, light theme" width="880">
+  <img src="docs/screens-light.png" alt="Career Tool on iPhone, light theme" width="880">
 </p>
 
 ## What it does
@@ -18,7 +18,7 @@
 The app follows the iPhone's appearance setting, or you can pick one in Settings.
 
 <p align="center">
-  <img src="docs/screens-dark.png" alt="Carrier Tool on iPhone, dark theme" width="880">
+  <img src="docs/screens-dark.png" alt="Career Tool on iPhone, dark theme" width="880">
 </p>
 
 ## On the web
