@@ -349,6 +349,22 @@ function isToday(j) {
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
 }
 let TOP_VIEW = "best";
+let TOP_ALL = false;
+/* İlanın bizim taramamızda bulunduğu gün (yayın tarihinden ayrı) */
+function foundLabel(j, withTime = false) {
+  if (!j.found_at) return "";
+  const d = new Date(+j.found_at * 1000), n = new Date();
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  const hm = withTime ? " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+  if (same(d, n)) return "Bugün" + hm;
+  if (same(d, y)) return "Dün" + hm;
+  return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", ...(d.getFullYear() !== n.getFullYear() ? { year: "numeric" } : {}) }) + hm;
+}
+function fmtPosted(j) {
+  const d = j.posted && /^\d{4}-\d{2}-\d{2}/.test(j.posted) ? new Date(j.posted) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) : "";
+}
 function fmtDate(j) {
   const d = j.posted && /^\d{4}-\d{2}-\d{2}/.test(j.posted) ? new Date(j.posted) : (j.found_at ? new Date(+j.found_at * 1000) : null);
   return d && !isNaN(d) ? d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) : (j.posted || "");
@@ -383,7 +399,9 @@ function jobCard(j) {
       j.visa_sponsorship === "var" ? h("span", {}, "Vize sponsorlu") : null,
       j.source ? h("span", {}, j.source.replace(/\s*\(.*\)$/, "")) : null,
       j.status && !["yeni", "kaydedildi", "ilgilenmiyorum"].includes(j.status) ? h("span", {}, j.status) : null),
-    h("div", { class: "jc-foot" }, h("span", {}, isToday(j) ? h("b", { class: "new-tag" }, "Bugün bulundu") : fmtDate(j)),
+    h("div", { class: "jc-foot" }, h("span", { class: "jc-dates" },
+        j.found_at ? h("b", { class: isToday(j) ? "new-tag" : "found-tag" }, `${foundLabel(j)} bulundu`) : null,
+        fmtPosted(j) ? h("span", { class: "posted" }, `Yayın: ${fmtPosted(j)}`) : (!j.found_at ? fmtDate(j) : null)),
       h("div", { class: "jc-act" }, act("x", "İlgilenmiyorum (gizle)", "ilgilenmiyorum"), act("heart", "Kaydet", "kaydedildi"))));
 }
 function renderOverview() {
@@ -426,7 +444,8 @@ function renderOverview() {
   $("#today-n").textContent = today.length ? String(today.length) : "";
   const showToday = TOP_VIEW === "today";
   $("#top-pre").textContent = showToday ? "Bugünkü taramada bulunup elemeden geçenler" : "Sana en uyumlu";
-  const top = showToday ? today.slice(0, 3) : [...act].sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0)).slice(0, 3);
+  const pool = showToday ? today : [...act].sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0)).slice(0, 30);
+  const top = TOP_ALL ? pool : pool.slice(0, 3);
   if (showToday && !top.length) {
     $("#top-jobs").replaceChildren(h("p", { class: "note" }, "Bugün henüz yeni ilan bulunmadı. Agent taradıkça burada görünecek."));
     return;
@@ -435,7 +454,9 @@ function renderOverview() {
     avatar(j),
     h("div", {}, h("div", { class: "nm" }, j.title || "İlan"), h("div", { class: "meta" }, [j.company, distLabel(j)].filter(Boolean).join(" · "))),
     h("span", { class: `pill ${j.eligibility}` }, scoreOf(j) != null ? `%${scoreOf(j)}` : "?")))
-    : [h("p", { class: "note" }, "Henüz ilan yok, agent taradıkça burada görünecek.")]));
+    : [h("p", { class: "note" }, "Henüz ilan yok, agent taradıkça burada görünecek.")]),
+    pool.length > 3 ? h("button", { class: "more-btn", onclick: () => { TOP_ALL = !TOP_ALL; renderOverview(); } },
+      TOP_ALL ? "Daha az göster" : `Daha fazla göster (${pool.length - 3})`) : null);
 }
 function section(title, ...kids) {
   const k = kids.filter(Boolean);
@@ -450,7 +471,8 @@ function openDrawer(j) {
     ["Konum", (j.country && !(j.location || "").includes(j.country)) ? [j.location, j.country].filter(Boolean).join(", ") : (j.location || "")],
     ["Uzaklık", distLabel(j)],
     ["Çalışma şekli", j.work_mode],
-    ["Yayın", j.posted],
+    ["Bulunduğu gün", foundLabel(j, true)],
+    ["Yayın", fmtPosted(j) || j.posted],
     ["Vize sponsorluğu", j.visa_sponsorship && j.visa_sponsorship !== "bilinmiyor" ? j.visa_sponsorship : ""],
     ["Kaynak", j.source],
     ["Dil", j.language],
@@ -1323,7 +1345,7 @@ $$(".file-btn input").forEach((inp) => inp.addEventListener("change", () => {
 }));
 
 $$("#top-seg button").forEach((b) => b.addEventListener("click", () => {
-  TOP_VIEW = b.dataset.v;
+  TOP_VIEW = b.dataset.v; TOP_ALL = false;
   $$("#top-seg button").forEach((x) => x.classList.toggle("active", x === b));
   renderOverview();
 }));
