@@ -1,6 +1,6 @@
 # Carrier Tool
 
-**A personal job, internship and Erasmus application assistant — as an iPhone app.**
+**A personal job, internship and Erasmus application assistant — on iPhone and on the web.**
 
 <p align="center">
   <img src="docs/screens-light.png" alt="Carrier Tool on iPhone, light theme" width="880">
@@ -19,6 +19,14 @@ The app follows the iPhone's appearance setting, or you can pick one in Settings
 
 <p align="center">
   <img src="docs/screens-dark.png" alt="Carrier Tool on iPhone, dark theme" width="880">
+</p>
+
+## On the web
+
+On a computer the same app opens as a full dashboard: job board with filters, and a CV studio with the live editor and the AI agent side by side.
+
+<p align="center">
+  <img src="docs/screens-web.png" alt="Carrier Tool on the web" width="880">
 </p>
 
 <sub>Screenshots use sample data.</sub>
