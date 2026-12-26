@@ -12,6 +12,25 @@
   const DEFAULT_REPO = "senainspace/kariyer-veri";
   let token = localStorage.getItem(TOKEN_KEY) || "";
   let repo = localStorage.getItem(REPO_KEY) || DEFAULT_REPO;
+
+  /* Anahtar kalıcı dursun: localStorage + IndexedDB yedeği, tarayıcıdan kalıcı depolama izni.
+   * (iPhone'da ana ekrandaki uygulama ile Safari ayrı depolama kullanır; ana ekrandakine bir kez girmek yeter.) */
+  function idb(mode, fn) {
+    return new Promise((res) => {
+      try {
+        const rq = indexedDB.open("kariyer", 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore("kv");
+        rq.onsuccess = () => { const tx = rq.result.transaction("kv", mode); const r = fn(tx.objectStore("kv")); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); };
+        rq.onerror = () => res(null);
+      } catch (_) { res(null); }
+    });
+  }
+  const saveCreds = () => {
+    localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(REPO_KEY, repo);
+    idb("readwrite", (st) => { st.put(token, TOKEN_KEY); st.put(repo, REPO_KEY); });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  };
+  const clearCreds = () => { localStorage.removeItem(TOKEN_KEY); idb("readwrite", (st) => st.delete(TOKEN_KEY)); };
   let readyResolve;
   const ready = new Promise((r) => (readyResolve = r));
   document.documentElement.classList.add("cloud");
@@ -25,7 +44,12 @@
     try {
       r = await fetch(GH + path, { method, headers, cache: "no-store", body: body ? JSON.stringify(body) : undefined });
     } catch (_) { throw new HttpError(0, "İnternet bağlantısı yok gibi. Bağlanınca tekrar dene."); }
-    if (r.status === 401) { askToken("Erişim anahtarının süresi dolmuş ya da silinmiş. Yenisini yapıştır."); throw new HttpError(401, "GitHub anahtarı geçersiz."); }
+    if (r.status === 401) {
+      // tek bir hatalı yanıtla anahtarı isteme: GitHub'a bir kez daha sor
+      const again = await fetch(GH + "/user", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => null);
+      if (again && again.status === 401) askToken("Erişim anahtarının süresi dolmuş ya da GitHub'dan silinmiş. Yenisini yapıştır.");
+      throw new HttpError(401, "GitHub şu an isteği kabul etmedi, biraz sonra tekrar dene.");
+    }
     if (!r.ok) {
       const t = await r.text().catch(() => "");
       let m = ""; try { m = JSON.parse(t).message || ""; } catch (_) {}
@@ -292,7 +316,7 @@
         const info = await gh(`/repos/${repo}`);
         if (!info.private) throw new Error("Bu depo herkese açık. Verilerin için gizli (private) depo kullan.");
         await gh(`/repos/${repo}/contents/data/jobs_list.json?ref=main`).catch((e) => { if (e.status !== 404) throw e; });
-        localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(REPO_KEY, repo);
+        saveCreds();
         box.remove(); readyResolve();
       } catch (e) {
         [token, repo] = old;
@@ -311,7 +335,7 @@
     const out = el("button", { type: "button" }, "Bu telefonun bağlantısını kaldır");
     out.addEventListener("click", () => {
       if (!confirm("Bu telefondaki GitHub anahtarı silinsin mi? Sonra tekrar yapıştırman gerekir.")) return;
-      localStorage.removeItem(TOKEN_KEY); location.reload();
+      clearCreds(); setTimeout(() => location.reload(), 300);
     });
     const panel = el("div", { class: "panel narrow" },
       el("h2", {}, "Bulut bağlantısı"),
@@ -401,7 +425,13 @@
     logo(j) { return j.logo_src || ""; },
   };
   settingsPanel();
-  if (token) readyResolve();
-  else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => askToken());
-  else askToken();
+  (async () => {
+    if (!token) {  // localStorage silinmişse IndexedDB yedeğinden geri getir
+      const [t, r] = await Promise.all([idb("readonly", (st) => st.get(TOKEN_KEY)), idb("readonly", (st) => st.get(REPO_KEY))]);
+      if (t) { token = t; repo = r || repo; localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(REPO_KEY, repo); }
+    }
+    if (token) { readyResolve(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); idb("readwrite", (st) => { st.put(token, TOKEN_KEY); st.put(repo, REPO_KEY); }); }
+    else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => askToken());
+    else askToken();
+  })();
 })();
