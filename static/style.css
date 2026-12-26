@@ -412,8 +412,8 @@ details.rules textarea { margin-top: 10px; font-size: .84rem; line-height: 1.5; 
 .jc-score.hi { background: var(--accent); color: var(--on-accent); }
 .jc-loc { display: flex; align-items: center; gap: 6px; font-size: .74rem; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; }
 .jc-loc svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; flex: none; }
-.jc-meta { display: grid; grid-template-columns: 1fr 1fr auto; font-size: .84rem; font-weight: 600; gap: 6px; }
-.jc-meta span:last-child { text-align: right; }
+.jc-meta { display: flex; flex-wrap: wrap; align-items: center; font-size: .84rem; font-weight: 600; gap: 0; }
+.jc-meta span + span::before { content: "·"; margin: 0 .5em; color: var(--muted); font-weight: 400; }
 .jc-sum { font-size: .84rem; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .jc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .jc-tags span { background: var(--solid); border-radius: 8px; padding: 4px 9px; font-size: .74rem; color: var(--ink2); }

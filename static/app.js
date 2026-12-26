@@ -167,8 +167,19 @@ const CAT_LABEL = { "iş": "İş", staj: "Staj", erasmus: "Erasmus" };
 const STATUSES = ["yeni", "kaydedildi", "başvuruldu", "mülakat", "teklif", "red", "ilgilenmiyorum"];
 
 let OPEN_JOB = new URLSearchParams(location.search).get("job");  // bildirimden gelince o ilanı aç
+/* Aynı ilan iki kez gelmişse (aynı başlık + şirket) tekini göster: yüksek puanlı, yoksa yeni olan */
+function dedupeJobs(list) {
+  const key = (j) => trn(`${j.title}|${j.company}`).replace(/[^a-z0-9|]/g, "");
+  const best = new Map();
+  for (const j of list) {
+    const k = key(j), o = best.get(k);
+    if (!o || (scoreOf(j) ?? -1) > (scoreOf(o) ?? -1) || ((scoreOf(j) ?? -1) === (scoreOf(o) ?? -1) && (j.found_at || "") > (o.found_at || ""))) best.set(k, j);
+  }
+  const keep = new Set(best.values());
+  return list.filter((j) => keep.has(j));
+}
 async function loadJobs() {
-  JOBS = await api("/api/jobs");
+  JOBS = dedupeJobs(await api("/api/jobs"));
   renderJobs();
   if (OPEN_JOB) {
     const j = JOBS.find((x) => x.id === OPEN_JOB); OPEN_JOB = null;
@@ -394,11 +405,11 @@ function jobCard(j) {
       avatar(j),
       h("div", {}, h("div", { class: "jc-t" }, j.title || "İlan"), h("div", { class: "jc-co" }, j.company || "")),
       score != null ? h("span", { class: `jc-score${score >= 70 ? " hi" : ""}`, title: "Sana uyum" }, `%${score}`) : null),
-    h("div", { class: "jc-loc" }, svg("pin"), j.remote ? `Uzaktan${loc ? " · " + loc : ""}` : loc || "Konum belirtilmemiş"),
+    h("div", { class: "jc-loc" }, svg("pin"), loc || (j.remote ? "Her yerden" : "Konum belirtilmemiş")),
     h("div", { class: "jc-meta" },
-      h("span", {}, CAT_LABEL[j.category] || "İş"),
-      h("span", {}, MODE[(j.work_mode || "").toLowerCase()] || (j.remote ? "Uzaktan" : "")),
-      h("span", {}, j.remote ? "" : distLabel(j))),
+      ...[CAT_LABEL[j.category] || "İş",
+          MODE[(j.work_mode || "").toLowerCase()] || (j.remote ? "Uzaktan" : ""),
+          j.remote ? "" : distLabel(j)].filter(Boolean).map((t) => h("span", {}, t))),
     j.summary ? h("div", { class: "jc-sum" }, j.summary) : null,
     h("div", { class: "jc-tags" },
       h("span", { class: j.eligibility }, ELIG_LABEL[j.eligibility] || "Belirsiz"),
