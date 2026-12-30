@@ -110,11 +110,12 @@ window.KARIYER_THEME=t;})();</script>
     <aside id="jside" class="jside" aria-label="Filtreler"></aside>
     <div class="jmain">
       <div class="jhead">
-        <div class="jcount"><b id="job-count">0</b> ilan bulundu</div>
+        <div class="jcount"><b id="job-count">0</b> <span id="job-count-l">ilan bulundu</span></div>
         <div class="jsort">
           <button id="jside-open" class="f-open">Filtrele <span id="f-badge" class="f-badge hidden"></span></button>
           <span class="muted">Sırala:</span>
           <select id="j-sort"><option value="near">En yakın</option><option value="score">En uyumlu</option><option value="new">En yeni</option></select>
+          <button id="j-gone" class="gone-btn hidden" title="Kaynağında yayından kaldırılan ilanlar">Kaldırılanlar <b id="j-gone-n"></b></button>
         </div>
       </div>
       <div id="job-list" class="job-list"></div>

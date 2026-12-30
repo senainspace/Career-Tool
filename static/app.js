@@ -153,6 +153,10 @@ function alertBox(el, msg) { el.classList.remove("hidden"); el.replaceChildren(h
 
 /* ============================== İlanlar */
 let JOBS = [];
+let VIEW_GONE = false;
+const isGone = (j) => !!j.removed_at;
+const LIVE = () => JOBS.filter((j) => !isGone(j));
+const fmtDay = (t) => new Date(t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
 /* filtre durumu (yerelde saklanır) */
 const F = { q: [], cat: new Set(), elig: new Set(["uygun", "belirsiz"]), country: new Set(), city: new Set(),
             status: new Set(), min: 0, sort: "near" };
@@ -191,6 +195,7 @@ let BEST_ID = null;
 const trn = (x) => (x || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
 const jCountry = (j) => j.place_country || "Bilinmiyor";
 function matchJob(j, skip = "") {
+  if (isGone(j)) return false;
   if (skip !== "q" && F.q.length) {
     const blob = trn([j.title, j.company, j.location, j.summary, j.requirements, j.why].flat().join(" "));
     if (!F.q.every((t) => blob.includes(trn(t)))) return false;
@@ -293,6 +298,7 @@ $("#q-go").addEventListener("click", addQuery);
 $("#q-country").addEventListener("change", (e) => { F.country = new Set(e.target.value ? [e.target.value] : []); F.city.clear(); renderJobs(); });
 $("#q-cat").addEventListener("change", (e) => { F.cat = new Set(e.target.value ? [e.target.value] : []); renderJobs(); });
 $("#j-sort").addEventListener("change", (e) => { F.sort = e.target.value; renderJobs(); });
+$("#j-gone").addEventListener("click", () => { VIEW_GONE = !VIEW_GONE; renderJobs(); window.scrollTo(0, 0); });
 const isMobile = () => window.matchMedia("(max-width: 900px)").matches;
 function openSide(open) { $("#jside").classList.toggle("open", open); $("#jside-bg").classList.toggle("open", open); }
 function setSideClosed(closed) {
@@ -306,7 +312,22 @@ $("#jside-open").addEventListener("click", () => {
 });
 $("#jside-bg").addEventListener("click", () => openSide(false));
 function renderJobs() {
-  const pool = JOBS.filter((j) => j.eligibility !== "elendi" && scoreOf(j) != null);
+  const gone = JOBS.filter(isGone).sort((a, b) => (b.removed_at || 0) - (a.removed_at || 0));
+  $("#j-gone").classList.toggle("hidden", !gone.length && !VIEW_GONE);
+  $("#j-gone-n").textContent = gone.length ? String(gone.length) : "";
+  $("#j-gone").classList.toggle("on", VIEW_GONE);
+  if (VIEW_GONE) {
+    $("#job-count").textContent = gone.length.toLocaleString("tr-TR");
+    $("#job-count-l").textContent = "kaldırılmış ilan";
+    $("#j-gone").firstChild.textContent = "← Açık ilanlar ";
+    $("#job-list").replaceChildren(
+      h("p", { class: "gone-intro" }, "Bunlar kaynağında yayından kaldırılmış ilanlar. Silinmedi: hazırladığın CV ve notların duruyor."),
+      ...(gone.length ? gone.map(jobCard) : [h("p", { class: "muted" }, "Kaldırılmış ilan yok.")]));
+    return;
+  }
+  $("#job-count-l").textContent = "ilan bulundu";
+  $("#j-gone").firstChild.textContent = "Kaldırılanlar ";
+  const pool = LIVE().filter((j) => j.eligibility !== "elendi" && scoreOf(j) != null);
   BEST_ID = pool.length ? pool.reduce((a, b) => (scoreOf(b) > scoreOf(a) ? b : a)).id : null;
   let list = JOBS.filter((j) => matchJob(j));
   if (F.sort === "score") list = [...list].sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0));
@@ -400,7 +421,7 @@ function jobCard(j) {
     b.addEventListener("click", (e) => { e.stopPropagation(); quickStatus(j, st); });
     return b;
   };
-  return h("div", { class: `jc ${j.eligibility}${j.id === BEST_ID ? " best" : ""}`, tabindex: "0", onclick: () => openDrawer(j),
+  return h("div", { class: `jc ${j.eligibility}${j.id === BEST_ID && !isGone(j) ? " best" : ""}${isGone(j) ? " gone" : ""}`, tabindex: "0", onclick: () => openDrawer(j),
                     onkeydown: (e) => { if (e.key === "Enter") openDrawer(j); } },
     h("div", { class: "jc-top" },
       avatar(j),
@@ -414,6 +435,7 @@ function jobCard(j) {
           !j.remote && j.distance_km >= 40 ? distLabel(j) : ""].filter(Boolean).map((t) => h("span", {}, t)))),
     j.summary ? h("div", { class: "jc-sum" }, j.summary) : null,
     h("div", { class: "jc-tags" },
+      isGone(j) ? h("span", { class: "gone-tag" }, `Kaldırıldı · ${fmtDay(j.removed_at)}`) : null,
       h("span", { class: j.eligibility }, ELIG_LABEL[j.eligibility] || "Belirsiz"),
       j.visa_sponsorship === "var" ? h("span", {}, "Vize sponsorlu") : null,
       j.source ? h("span", {}, j.source.replace(/\s*\(.*\)$/, "")) : null,
@@ -424,13 +446,13 @@ function jobCard(j) {
       h("div", { class: "jc-act" }, act("x", "İlgilenmiyorum (gizle)", "ilgilenmiyorum"), act("heart", "Kaydet", "kaydedildi"))));
 }
 function renderOverview() {
-  const act = JOBS.filter((j) => j.eligibility !== "elendi");
+  const act = LIVE().filter((j) => j.eligibility !== "elendi");
   const near = act.filter((j) => !j.remote && j.distance_km != null && j.distance_km < 40).length;
   const best = Math.max(0, ...act.map((j) => scoreOf(j) || 0));
   const kpi = (v, l, cls = "", on = null) => h("div", { class: `hk ${cls}`, onclick: on }, h("div", { class: "v" }, v), h("div", { class: "l" }, l));
   const nCat = (c) => act.filter((j) => (j.category || "iş") === c).length;
   const go = (c) => () => { setCat(c); jumpToList(); };
-  const nUy = JOBS.filter((j) => j.eligibility === "uygun").length;
+  const nUy = LIVE().filter((j) => j.eligibility === "uygun").length;
   const kpi2 = (ic, v, l, on) => h("div", { class: "hk", onclick: on }, h("span", { class: "ic" }, ic), h("div", { class: "v" }, v), h("div", { class: "l" }, l));
   $("#kpis").replaceChildren(
     kpi2("✓", String(nUy), "sana uygun", () => { setElig("uygun"); jumpToList(); }),
@@ -447,7 +469,7 @@ function renderOverview() {
     bestJob ? h("div", { class: "jc2" }, [bestJob.company, distLabel(bestJob)].filter(Boolean).join(" · ")) : null,
     bestJob ? h("span", { class: "go" }, "Detayı gör →") : null);
   const name = ((PROFILE.md || "").match(/^#\s*([^\s#]+)/m) || [])[1] || "";
-  const nUygun = JOBS.filter((j) => j.eligibility === "uygun").length;
+  const nUygun = LIVE().filter((j) => j.eligibility === "uygun").length;
   $("#hero-h").replaceChildren(`Merhaba${name ? " " + name : ""}`, h("br"),
     nUygun ? `${nUygun} ilan sana uygun.` : "ilanların hazırlanıyor.");
   const byC = new Map();
@@ -455,7 +477,7 @@ function renderOverview() {
   const order = ["Türkiye", "İtalya", "İsviçre", "Almanya", "Hollanda"];
   const places = [...order.filter((c) => byC.has(c)), ...[...byC.keys()].filter((c) => !order.includes(c) && c !== "Bilinmiyor").sort((x, y) => byC.get(y) - byC.get(x))];
   const maxC = Math.max(1, ...byC.values());
-  $("#places-total").textContent = `Toplam ${JOBS.length} ilan`;
+  $("#places-total").textContent = `Toplam ${LIVE().length} ilan`;
   $("#hero-places").replaceChildren(...places.slice(0, 4).map((c) =>
     h("button", { onclick: () => { setCountry(c); jumpToList(); } }, c, h("b", {}, String(byC.get(c))),
       h("span", { class: "bar" }, h("i", { style: `width:${Math.round(byC.get(c) / maxC * 100)}%` })))));
@@ -509,6 +531,12 @@ function openDrawer(j) {
       h("span", { class: `badge cat-${j.category || "iş"}` }, CAT_LABEL[j.category] || "İş"),
       h("span", { class: `badge ${j.eligibility}` }, ELIG_LABEL[j.eligibility] || j.eligibility || "?"),
       h("span", { class: `badge ${j.link_status === "doğrulandı" ? "link-ok" : ""}`, title: j.link_note || "" }, `link ${j.link_status || "?"}`)),
+    isGone(j) ? h("div", { class: "gone-banner" }, h("b", {}, "Bu ilan kaynağında kaldırılmış"),
+      h("span", {}, `${fmtDay(j.removed_at)} tarihinde fark edildi${j.gone_note ? ` (${j.gone_note.toLocaleLowerCase("tr")})` : ""}. Hazırladığın CV ve notların duruyor.`),
+      ...(() => { const tw = (x) => trn(x).replace(/\(.*?\)/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2);
+        const mine = new Set(tw(j.title)); const co = trn(j.company);
+        const twin = LIVE().find((x) => trn(x.company) === co && x.id !== j.id && tw(x.title).filter((w) => mine.has(w)).length >= Math.min(2, mine.size));
+        return twin ? [h("button", { class: "gone-twin", onclick: () => openDrawer(twin) }, `Aynı ilan yeniden yayında: ${twin.title} →`)] : []; })()) : null,
     h("div", { class: "d-actions" },
       h("a", { href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "btn primary" }, "İlanı aç ↗"),
       h("button", { onclick: () => { closeDrawer(); deskOpenedByCode = true; showTab("desk"); selectDeskJob(j.id); } }, "CV'yi bu ilana uyarla"),
@@ -862,7 +890,7 @@ async function renderDocs() {
   CV_HTML.clear();
   const byKey = new Map(cvs.map((c) => [c.key, c]));
   // yeni CV için ilan listesi (henüz CV'si olmayan uygun ilanlar, en uyumlu önce)
-  const pick = JOBS.filter((j) => !byKey.has(j.id) && j.eligibility !== "elendi")
+  const pick = LIVE().filter((j) => !byKey.has(j.id) && j.eligibility !== "elendi")
     .sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0));
   $("#docs-newjob").replaceChildren(...(pick.length
     ? pick.map((j) => h("option", { value: j.id }, `${scoreOf(j) != null ? "%" + scoreOf(j) + " · " : ""}${j.title} – ${j.company}`))

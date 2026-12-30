@@ -1037,3 +1037,16 @@ button, .jc, .doc, .hk, .b-best, .line-row, .chip { transition: transform .1s ea
 .ag-chips .chip { width: auto; flex: 0 0 auto; }
 .ag-dot { align-self: flex-start; margin-top: 7px; }
 .ag-goto { align-self: flex-start; background: none; border: 0; padding: 2px 0; font-size: .8rem; font-weight: 600; color: var(--accent-ink, var(--accent)); min-height: 0; }
+
+/* kaynağında kaldırılan ilanlar */
+.gone-btn { border-radius: 999px; padding: 6px 12px; font-size: .82rem; background: var(--solid); color: var(--ink2); border: 1px solid var(--border); white-space: nowrap; }
+.gone-btn b { color: var(--high); margin-left: 2px; }
+.gone-btn.on { background: var(--accent); color: var(--on-accent); }
+.gone-btn.on b { display: none; }
+.gone-intro { grid-column: 1 / -1; margin: 0 0 4px; color: var(--muted); font-size: .88rem; }
+.jc.gone .jc-t, .jc.gone .jc-co { opacity: .7; }
+.jc-tags .gone-tag { color: var(--high); background: color-mix(in srgb, var(--high) 12%, transparent); font-weight: 600; }
+.gone-banner { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px; margin: 4px 0 10px;
+  background: color-mix(in srgb, var(--high) 12%, transparent); color: var(--ink2); font-size: .86rem; line-height: 1.45; }
+.gone-banner b { color: var(--high); font-weight: 600; }
+.gone-twin { align-self: flex-start; margin-top: 6px; border-radius: 999px; padding: 7px 13px; font-size: .82rem; font-weight: 600; background: var(--accent); color: var(--on-accent); border: 0; }

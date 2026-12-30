@@ -165,3 +165,6 @@ input, textarea, [contenteditable], #cv, .drawer p, .drawer li, .drawer dd, .jc-
 .ag-run { padding: 14px 14px 6px; border-radius: 20px; }
 html.theme-light .ag-run { background: var(--solid); }
 html.theme-light .pill:not(.primary) { background: var(--surface); }
+
+.jsort { flex-wrap: wrap; row-gap: 8px; }
+.gone-btn { min-height: 36px; }
