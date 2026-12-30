@@ -389,8 +389,9 @@ const svg = (name) => { const e = document.createElementNS("http://www.w3.org/20
 const MODE = { remote: "Uzaktan", uzaktan: "Uzaktan", hybrid: "Hibrit", hibrit: "Hibrit", onsite: "Ofiste", ofis: "Ofiste" };
 function isToday(j) {
   if (!j.found_at) return false;
-  const d = new Date(+j.found_at * 1000), n = new Date();
-  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  // Gün Türkiye saatine göre
+  const day = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
+  return day(+j.found_at * 1000) === day(Date.now());
 }
 let TOP_VIEW = "best";
 let TOP_ALL = false;
@@ -486,10 +487,12 @@ function renderOverview() {
   $("#hero-places").replaceChildren(...places.slice(0, 4).map((c) =>
     h("button", { onclick: () => { setCountry(c); jumpToList(); } }, c, h("b", {}, String(byC.get(c))),
       h("span", { class: "bar" }, h("i", { style: `width:${Math.round(byC.get(c) / maxC * 100)}%` })))));
-  const today = act.filter(isToday).sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0));
+  // Bugün bulunanlar + Sena'nın bugün elle eklediği (elenmiş olsa bile, eklendiği görünsün)
+  const today = LIVE().filter((j) => isToday(j) && (j.eligibility !== "elendi" || j.added_by_me))
+    .sort((a, b) => (!!b.added_by_me - !!a.added_by_me) || (scoreOf(b) || 0) - (scoreOf(a) || 0));
   $("#today-n").textContent = today.length ? String(today.length) : "";
   const showToday = TOP_VIEW === "today";
-  $("#top-pre").textContent = showToday ? "Bugünkü taramada bulunup elemeden geçenler" : "Sana en uyumlu";
+  $("#top-pre").textContent = showToday ? "Bugün bulunanlar ve bugün eklediklerin" : "Sana en uyumlu";
   const pool = showToday ? today : [...act].sort((a, b) => (scoreOf(b) || 0) - (scoreOf(a) || 0)).slice(0, 30);
   const top = TOP_ALL ? pool : pool.slice(0, 3);
   if (showToday && !top.length) {
@@ -498,11 +501,12 @@ function renderOverview() {
   }
   $("#top-jobs").replaceChildren(...(top.length ? top.map((j) => h("div", { class: "line-row", onclick: () => openDrawer(j) },
     avatar(j),
-    h("div", {}, h("div", { class: "nm" }, j.title || "İlan"), h("div", { class: "meta" }, [j.company, distLabel(j)].filter(Boolean).join(" · "))),
-    h("span", { class: `pill ${j.eligibility}` }, scoreOf(j) != null ? `%${scoreOf(j)}` : "?")))
+    h("div", {}, h("div", { class: "nm" }, j.title || "İlan"), h("div", { class: "meta" },
+      [j.added_by_me ? "Senin eklediğin" : "", j.company, distLabel(j)].filter(Boolean).join(" · "))),
+    h("span", { class: `pill ${j.eligibility}` }, j.eligibility === "elendi" ? "Elendi" : scoreOf(j) != null ? `%${scoreOf(j)}` : "?")))
     : [h("p", { class: "note" }, "Henüz ilan yok, agent taradıkça burada görünecek.")]),
     pool.length > 3 ? h("button", { class: "more-btn", onclick: () => { TOP_ALL = !TOP_ALL; renderOverview(); } },
-      TOP_ALL ? "Daha az göster" : `Daha fazla göster (${pool.length - 3})`) : null);
+      TOP_ALL ? "Daha az göster" : `Daha fazla göster (${pool.length - 3})`) : "");
 }
 function section(title, ...kids) {
   const k = kids.filter(Boolean);
