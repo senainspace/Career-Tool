@@ -618,13 +618,27 @@ $("#a-autostart").addEventListener("change", (e) => api("/api/auto", { method: "
 setInterval(pollAuto, 4000);
 pollAuto();
 /* Linkle ilan ekleme: sonuç günlükte kaybolmasın, kart olarak görünsün */
-function manualResult(kind, title, lines, actions = []) {
+function manualResult(kind, title, lines, actions = [], extra = null) {
   const box = $("#m-result");
   box.className = `m-result ${kind}`;
   box.replaceChildren(
     h("div", { class: "mr-title" }, title),
     ...lines.filter(Boolean).map((l) => h("p", {}, l)),
-    actions.length ? h("div", { class: "mr-actions" }, ...actions) : "");
+    actions.length ? h("div", { class: "mr-actions" }, ...actions) : "",
+    extra || "");
+}
+/* Elenen ilanın şirketinde bulunan diğer ilanlar */
+function companyMoreBox(cm) {
+  if (!cm) return null;
+  if (!cm.jobs || !cm.jobs.length)
+    return h("div", { class: "mr-more" }, h("p", {}, `${cm.company} şirketinde sana uyan başka açık ilan bulamadım.`));
+  return h("div", { class: "mr-more" },
+    h("div", { class: "mr-sub" }, `Aynı şirkette sana uyanlar (${cm.jobs.length})`),
+    ...cm.jobs.map((x) => h("button", { class: "mr-job", onclick: () => openJobById(x.id) },
+      h("span", { class: "nm" }, x.title || "İlan"),
+      h("span", { class: "meta" }, [x.location, x.unscored ? "henüz puanlanmadı" : ""].filter(Boolean).join(" · ")),
+      h("span", { class: `pill ${x.eligibility}` }, ELIG_LABEL[x.eligibility] || "?"))),
+    cm.unscored ? h("p", {}, "Gemini şu an yanıt vermediği için bunlar puanlanmadan eklendi.") : "");
 }
 function openJobById(id) {
   const j = JOBS.find((x) => x.id === id);
@@ -665,7 +679,7 @@ $("#m-go").addEventListener("click", async () => {
         "Elenen ilanlar ana sayfada görünmez. İstersen yine de listene alabilirsin."],
         [open, h("button", { onclick: async (e) => { e.target.disabled = true; await keepJob(id);
           manualResult("good", "Listene alındı", [name], [h("button", { class: "primary", onclick: () => openJobById(id) }, "İlanı aç")]); } },
-          "Yine de listeme al")].filter(Boolean));
+          "Yine de listeme al")].filter(Boolean), companyMoreBox(res.company_more));
     } else {
       manualResult(b.eligibility === "uygun" ? "good" : "info",
         b.eligibility === "uygun" ? "İlan eklendi, sana uygun" : "İlan eklendi, uygunluğu belirsiz",
