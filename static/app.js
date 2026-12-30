@@ -159,7 +159,7 @@ const LIVE = () => JOBS.filter((j) => !isGone(j));
 const fmtDay = (t) => new Date(t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
 /* filtre durumu (yerelde saklanır) */
 const F = { q: [], cat: new Set(), elig: new Set(["uygun", "belirsiz"]), country: new Set(), city: new Set(),
-            status: new Set(), min: 0, sort: "near" };
+            status: new Set(), mine: new Set(), min: 0, sort: "near" };
 try {
   const sv = JSON.parse(localStorage.getItem("kariyerF") || "null");
   if (sv) for (const k of Object.keys(F)) if (k in sv) F[k] = F[k] instanceof Set ? new Set(sv[k]) : sv[k];
@@ -183,7 +183,10 @@ function dedupeJobs(list) {
   return list.filter((j) => keep.has(j));
 }
 async function loadJobs() {
-  JOBS = dedupeJobs(await api("/api/jobs"));
+  JOBS = dedupeJobs((await api("/api/jobs")).map((j) => {
+    if (!j.added_by_me && j.why === "Elle eklendi") j = { ...j, added_by_me: true };  // eski kayıtlar
+    return j.keep && j.eligibility === "elendi" ? { ...j, eligibility: "belirsiz", kept: true } : j;
+  }));
   renderJobs();
   if (OPEN_JOB) {
     const j = JOBS.find((x) => x.id === OPEN_JOB); OPEN_JOB = null;
@@ -201,7 +204,8 @@ function matchJob(j, skip = "") {
     if (!F.q.every((t) => blob.includes(trn(t)))) return false;
   }
   if (skip !== "cat" && F.cat.size && !F.cat.has(j.category || "iş")) return false;
-  if (skip !== "elig" && F.elig.size && !F.elig.has(j.eligibility || "belirsiz")) return false;
+  if (F.mine.size) { if (!j.added_by_me) return false; }  // "Benim eklediklerim": elenenler de görünsün
+  else if (skip !== "elig" && F.elig.size && !F.elig.has(j.eligibility || "belirsiz")) return false;
   if (skip !== "country" && F.country.size && !F.country.has(jCountry(j))) return false;
   if (skip !== "city" && F.city.size && !F.city.has(j.place_city || "")) return false;
   if (skip !== "status") {
@@ -228,7 +232,7 @@ function renderSide() {
   };
   const checks = (key, entries, limit = 0) => {
     const counts = facet(key, ({ cat: (j) => j.category || "iş", elig: (j) => j.eligibility || "belirsiz", country: jCountry,
-      city: (j) => j.place_city, status: (j) => j.status || "yeni" })[key]);
+      city: (j) => j.place_city, status: (j) => j.status || "yeni", mine: (j) => (j.added_by_me ? "evet" : "") })[key]);
     let list = entries || [...counts.keys()].sort((x, y) => counts.get(y) - counts.get(x) || x.localeCompare(y, "tr")).map((v) => [v, v]);
     F[key].forEach((v) => { if (!list.some(([x]) => x === v)) list.push([v, v]); });
     const rows = list.map(([v, label]) => {
@@ -255,13 +259,14 @@ function renderSide() {
   rng.addEventListener("change", () => { F.min = +rng.value; renderJobs(); });
   const clear = h("button", { class: "fs-clear" }, "Temizle");
   clear.addEventListener("click", () => {
-    F.q = []; F.cat.clear(); F.elig = new Set(["uygun", "belirsiz"]); F.country.clear(); F.city.clear(); F.status.clear(); F.min = 0;
+    F.q = []; F.cat.clear(); F.elig = new Set(["uygun", "belirsiz"]); F.country.clear(); F.city.clear(); F.status.clear(); F.mine.clear(); F.min = 0;
     renderJobs();
   });
   side.replaceChildren(
     h("div", { class: "fs-head" }, h("b", {}, "Filtreler"),
       h("div", { class: "row" }, clear, h("button", { class: "fs-x", title: "Filtreleri gizle",
         onclick: () => (isMobile() ? openSide(false) : setSideClosed(true)) }, "✕"))),
+    group("mine", "Kaynak", checks("mine", [["evet", "Benim eklediklerim"]])),
     group("cat", "İlan türü", checks("cat", [["iş", "İş"], ["staj", "Staj"], ["erasmus", "Erasmus"]])),
     group("elig", "Uygunluk", checks("elig", [["uygun", "Uygun"], ["belirsiz", "Belirsiz"], ["elendi", "Elenenler"]])),
     group("min", "En az uyum", [h("div", { class: "fs-range" }, rng, rv)]),
@@ -543,7 +548,9 @@ function openDrawer(j) {
       statusSel),
     section("Neden " + (ELIG_LABEL[j.eligibility] || "").toLowerCase(),
       j.eligibility_reason ? h("p", {}, j.eligibility_reason) : null,
-      j.evidence ? h("blockquote", {}, `“${j.evidence}”`) : null),
+      j.evidence ? h("blockquote", {}, `“${j.evidence}”`) : null,
+      j.eligibility === "elendi" ? h("button", { onclick: async (e) => { e.target.disabled = true; await keepJob(j.id); closeDrawer(); } }, "Yine de listeme al") : null,
+      j.kept ? h("p", { class: "muted" }, "Elenmişti, sen listene aldın.") : null),
     section("Özet", j.summary ? h("p", {}, j.summary) : null),
     section("Şartlar", j.requirements?.length ? h("ul", {}, ...j.requirements.map((r) => h("li", {}, r))) : null),
     section("Bilgiler", h("dl", { class: "facts" }, ...facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))),
@@ -606,15 +613,63 @@ $("#a-autostart").addEventListener("change", (e) => api("/api/auto", { method: "
   .then(pollAuto).catch((err) => { e.target.checked = false; alert(err.message); }));
 setInterval(pollAuto, 4000);
 pollAuto();
+/* Linkle ilan ekleme: sonuç günlükte kaybolmasın, kart olarak görünsün */
+function manualResult(kind, title, lines, actions = []) {
+  const box = $("#m-result");
+  box.className = `m-result ${kind}`;
+  box.replaceChildren(
+    h("div", { class: "mr-title" }, title),
+    ...lines.filter(Boolean).map((l) => h("p", {}, l)),
+    actions.length ? h("div", { class: "mr-actions" }, ...actions) : "");
+}
+function openJobById(id) {
+  const j = JOBS.find((x) => x.id === id);
+  if (j) openDrawer(j); else { OPEN_JOB = id; loadJobs(); }
+}
+async function keepJob(id) {
+  await api(`/api/jobs/${id}`, { method: "PATCH", body: { keep: true } });
+  await loadJobs();
+}
+function manualErrorHelp(msg) {
+  const m = msg || "";
+  if (/zaman aşımı|timed out|yoğun/i.test(m)) return "Gemini şu an yavaş. Birkaç dakika sonra aynı linki tekrar ekle.";
+  if (/kota/i.test(m)) return "Gemini'nin günlük ücretsiz kotası dolmuş. İlan yarın sabah 11:00'den sonra puanlanabilir.";
+  if (/Link açılamadı/.test(m)) return "Linki tarayıcıda açıp ilanın hâlâ yayında olduğuna bak, sonra adres çubuğundaki linki yapıştır.";
+  if (/anahtar|token|401|GitHub/i.test(m)) return "Ayarlar'dan anahtarını kontrol et.";
+  return "Biraz sonra tekrar dene. Sorun sürerse bu mesajı bana gönder.";
+}
 $("#m-go").addEventListener("click", async () => {
   const url = $("#m-url").value.trim();
   if (!url) return;
   $("#m-go").disabled = true;
+  $("#m-result").className = "m-result hidden";
   try {
-    await runTask(api("/api/jobs/manual", { method: "POST", body: { url } }), $("#s-log"));
-    $("#m-url").value = ""; F.elig = new Set(["uygun", "belirsiz", "elendi"]);
-    loadJobs();
-  } catch (_) {} finally { $("#m-go").disabled = false; }
+    const res = (await runTask(api("/api/jobs/manual", { method: "POST", body: { url } }), $("#s-log"))) || {};
+    $("#m-url").value = "";
+    await loadJobs();
+    const b = res.job || {};
+    const id = res.existing || (res.added || [])[0] || b.id;
+    const name = [b.title, b.company].filter(Boolean).join(" – ") || "İlan";
+    const open = id ? h("button", { class: "primary", onclick: () => openJobById(id) }, "İlanı aç") : null;
+    const mineBtn = h("button", { onclick: () => { F.mine = new Set(["evet"]); saveF(); showTab("jobs"); } }, "Eklediklerim");
+    if (res.existing) {
+      manualResult("info", "Bu ilan zaten listende", [name, "Aynı ilan ikinci kez eklenmedi."], [open, mineBtn].filter(Boolean));
+    } else if (b.unscored) {
+      manualResult("warn", "İlan eklendi, henüz puanlanmadı", [name, b.eligibility_reason], [open, mineBtn].filter(Boolean));
+    } else if (b.eligibility === "elendi") {
+      manualResult("bad", "İlan eklendi ama sana uygun görünmüyor", [name, b.eligibility_reason && `Neden: ${b.eligibility_reason}`,
+        "Elenen ilanlar ana sayfada görünmez. İstersen yine de listene alabilirsin."],
+        [open, h("button", { onclick: async (e) => { e.target.disabled = true; await keepJob(id);
+          manualResult("good", "Listene alındı", [name], [h("button", { class: "primary", onclick: () => openJobById(id) }, "İlanı aç")]); } },
+          "Yine de listeme al")].filter(Boolean));
+    } else {
+      manualResult(b.eligibility === "uygun" ? "good" : "info",
+        b.eligibility === "uygun" ? "İlan eklendi, sana uygun" : "İlan eklendi, uygunluğu belirsiz",
+        [name, b.eligibility_reason], [open, mineBtn].filter(Boolean));
+    }
+  } catch (e) {
+    manualResult("bad", "İlan eklenemedi", [e.message, manualErrorHelp(e.message)]);
+  } finally { $("#m-go").disabled = false; }
 });
 
 /* ============================== Masa: CV editörü */
@@ -751,6 +806,29 @@ function setLook(key, value) {
 $("#t-size").addEventListener("input", () => setLook("fs", $("#t-size").value));
 $("#t-font").addEventListener("change", () => setLook("font", $("#t-font").value));
 
+/* PDF'te tarihler (.r) iş yerinden kopmasın: float yerine aynı satırda flex.
+   Float, PDF metin sırasında tarihi satırın başına alıyordu; ATS okuyucuları tarihleri toplu görüyordu.
+   Sadece yazdırırken geçici sarmalama yapılır, kaydedilen CV değişmez. */
+function cvPrintRows(on) {
+  if (on) {
+    cv.querySelectorAll(":scope :is(h1,h2,h3,p,li) > .r").forEach((r) => {
+      const row = r.parentElement;
+      if (row.classList.contains("cv-row") || r !== row.lastElementChild) return;
+      const l = document.createElement("span"); l.className = "cv-l";
+      while (row.firstChild && row.firstChild !== r) l.append(row.firstChild);
+      row.insertBefore(l, r); row.classList.add("cv-row");
+    });
+  } else {
+    cv.querySelectorAll(".cv-row").forEach((row) => {
+      const l = row.querySelector(":scope > .cv-l");
+      if (l) l.replaceWith(...l.childNodes);
+      row.classList.remove("cv-row");
+      if (!row.className) row.removeAttribute("class");
+    });
+  }
+}
+window.addEventListener("beforeprint", () => cvPrintRows(true));
+window.addEventListener("afterprint", () => cvPrintRows(false));
 $("#t-pdf").addEventListener("click", async () => {
   await saveNow();
   const j = JOBS.find((x) => x.id === deskKey);

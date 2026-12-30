@@ -7,6 +7,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 :root {
+  color-scheme: dark;
   --bg: #0e0f0d; --surface: #1a1b18; --solid: #24251f; --hover: #2c2d27; --border: rgba(255,255,255,.07);
   --ink: #f2f2ee; --ink2: #c9cac3; --muted: #9a9c94; --faint: #64665e;
   --accent: #e3f37a; --accent-deep: #d4e85a; --on-accent: #151513;
@@ -49,6 +50,8 @@ input, select, textarea { width: 100%; font: inherit; font-size: .95rem; color: 
 input::placeholder, textarea::placeholder { color: var(--faint); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(227,243,122,.45); }
 select { cursor: pointer; }
+/* Açılır listelerin seçenekleri: Windows'ta beyaz zemin + açık yazı olmasın, temaya uysun */
+select option, select optgroup { background-color: var(--solid); color: var(--ink); }
 input[type=checkbox], input[type=radio] { width: auto; margin: 0; accent-color: var(--accent); }
 input[type=range] { padding: 0; width: 90px; background: none; accent-color: var(--accent); margin: 0; }
 textarea { resize: vertical; line-height: 1.5; }
@@ -339,6 +342,9 @@ textarea.md { font: 13px/1.55 'Cascadia Mono', Consolas, monospace; min-height: 
 .cv .c { text-align: center; }
 .cv .r { float: right; margin-left: 12pt; }
 .cv h3 .r { font-size: calc(1em / var(--h3, 1)); }
+.cv .cv-row { display: flex; align-items: baseline; }
+.cv .cv-row > .cv-l { flex: 1 1 auto; min-width: 0; }
+.cv .cv-row > .r { float: none; flex: 0 0 auto; white-space: nowrap; }
 .cv .cols { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 14pt; }
 .cv a { color: #000; text-decoration: underline; }
 .tb-fix { background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 999px; padding: .4rem .9rem; font-size: .85rem; margin: 0 4px; }
@@ -1050,3 +1056,15 @@ button, .jc, .doc, .hk, .b-best, .line-row, .chip { transition: transform .1s ea
   background: color-mix(in srgb, var(--high) 12%, transparent); color: var(--ink2); font-size: .86rem; line-height: 1.45; }
 .gone-banner b { color: var(--high); font-weight: 600; }
 .gone-twin { align-self: flex-start; margin-top: 6px; border-radius: 999px; padding: 7px 13px; font-size: .82rem; font-weight: 600; background: var(--accent); color: var(--on-accent); border: 0; }
+
+/* ---------- Linkle ilan ekleme sonucu */
+.m-result { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--solid); border: 1px solid var(--border); }
+.m-result .mr-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+.m-result p { margin: 4px 0 0; font-size: .9rem; color: var(--ink2); line-height: 1.45; }
+.m-result p:first-of-type { color: var(--ink); }
+.m-result.good .mr-title { color: var(--low); }
+.m-result.warn .mr-title { color: var(--medium); }
+.m-result.bad .mr-title { color: var(--high); }
+.mr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mr-actions button { min-height: 40px; }
+.mr-actions button:not(.primary) { background: var(--hover); }

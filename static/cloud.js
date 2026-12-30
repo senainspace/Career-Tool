@@ -125,7 +125,7 @@
     return JOBS.filter((j) => !(marks[j.id] || {}).deleted).map((j) => {
       const m = marks[j.id] || {};
       const o = { ...j };
-      for (const k of ["status", "starred", "notes"]) if (k in m) o[k] = m[k];
+      for (const k of ["status", "starred", "notes", "keep"]) if (k in m) o[k] = m[k];
       return o;
     });
   }
@@ -211,7 +211,7 @@
       const id = decodeURIComponent(m[1]);
       if (method === "PATCH") {
         await setPhone((d) => { d.jobs = d.jobs || {}; const x = (d.jobs[id] = d.jobs[id] || {});
-          for (const k of ["status", "notes", "starred"]) if (k in body) x[k] = body[k]; }, "telefon: ilan durumu");
+          for (const k of ["status", "notes", "starred", "keep"]) if (k in body) x[k] = body[k]; }, "telefon: ilan durumu");
         return (await jobsList(false)).find((j) => j.id === id) || {};
       }
       if (method === "DELETE") {
